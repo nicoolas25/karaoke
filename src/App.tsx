@@ -41,10 +41,10 @@ export function App() {
           <ul className="songs">
             {songs.map((s) => (
               <li key={s.videoId}>
-                <button className="song" onClick={() => setCurrent(s.videoId)}>
+                <button className="card" onClick={() => setCurrent(s.videoId)}>
                   <strong>{s.title}</strong>
                   <span>{s.artist}</span>
-                  {s.best > 0 && <b>{s.best} pts</b>}
+                  {s.best > 0 && <b aria-label={`Record : ${s.best} points`}>{s.best}</b>}
                 </button>
                 <button
                   className="quiet"

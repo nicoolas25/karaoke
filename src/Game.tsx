@@ -20,6 +20,7 @@ export function Game({ song, yt, onScore }: Props) {
   const [short, setShort] = useState(false);
   // Après un retour en arrière, YouTube renvoie un instant l'ancienne position.
   const armed = useRef(false);
+  const bars = useRef<HTMLDivElement>(null);
 
   const { lines, offset } = song;
   const time = yt.time - offset;
@@ -55,12 +56,16 @@ export function Game({ song, yt, onScore }: Props) {
     const possible = pickGap(lines, size, moment) !== null;
     return (
       <section className="choose">
-        <h1>{song.title}</h1>
-        <p>{song.artist}</p>
+        <div className="theme">
+          {size > 1 ? `${size} mots manquants` : "1 mot manquant"}
+          <b aria-label={`${size * POINTS_PER_WORD} points`}>{size * POINTS_PER_WORD}</b>
+        </div>
+        <div className="card">
+          <strong>{song.title}</strong>
+          <span>{song.artist}</span>
+        </div>
         <label className="size">
-          <span>
-            <strong>{size}</strong> {size > 1 ? "mots manquants" : "mot manquant"}, {size * POINTS_PER_WORD} points
-          </span>
+          Combien de mots à trouver ?
           <input type="range" min={1} max={15} value={size} onChange={(e) => setSize(Number(e.target.value))} />
         </label>
         <fieldset className="moments">
@@ -73,12 +78,14 @@ export function Game({ song, yt, onScore }: Props) {
         </fieldset>
         <label className="check">
           <input type="checkbox" checked={short} onChange={(e) => setShort(e.target.checked)} />
-          Commencer {SHORT_INTRO} secondes avant la coupure
+          Démarrer {SHORT_INTRO} s avant la coupure
         </label>
         <button className="main" disabled={!yt.ready || !possible} onClick={start}>
           Chanter
         </button>
-        {!possible && <p className="error">Pas assez de paroles à cet endroit. Choisissez moins de mots ou un autre moment.</p>}
+        {!possible && (
+          <p className="error">Pas assez de paroles à cet endroit. Choisissez moins de mots ou un autre moment.</p>
+        )}
       </section>
     );
   }
@@ -91,21 +98,28 @@ export function Game({ song, yt, onScore }: Props) {
 
   if (phase === "guess" || phase === "result") {
     const done = phase === "result";
+    const listening = done && yt.playing;
     return (
       <section className="lyrics">
-        <p className="line past">{lines.slice(0, gap.line).findLast((l) => l.text)?.text}</p>
-        <ol className="boxes" aria-label={`${gap.words.length} mots à trouver`}>
-          {gap.words.map((w, i) => (
-            <li key={i} className={done ? (marks[i] ? "good" : "bad") : typed[i] ? "filled" : ""}>
-              {done ? w : (typed[i] ?? (hint ? `${w.match(/[\p{L}\p{N}]/u)![0].toUpperCase()}…` : ""))}
-            </li>
-          ))}
-        </ol>
+        {done && won && <Confetti />}
+        {listening ? (
+          <Karaoke song={song} time={time} />
+        ) : (
+          <div className="bars" ref={bars}>
+            <p className="bar">{lines.slice(0, gap.line).findLast((l) => l.text)?.text}</p>
+            <label htmlFor="answer" className="bar sung" aria-label={`${gap.words.length} mots à trouver`}>
+              {gap.words.map((w, i) => (
+                <span key={i} className={`word ${done ? (marks[i] ? "good" : "bad") : ""}`}>
+                  {done ? w : (typed[i] ?? (hint ? w.match(/[\p{L}\p{N}]/u)![0] : ""))}
+                </span>
+              ))}
+            </label>
+          </div>
+        )}
         {done ? (
           <>
             <h2 role="status">{won ? `Bravo, ${gain} points !` : "Ce n'étaient pas les bonnes paroles."}</h2>
             {!won && typed.length > 0 && <p>Votre réponse : {answer}</p>}
-            {(yt.playing || time > cut + 1) && <Karaoke song={song} time={time} />}
             <div className="row">
               <button onClick={() => playFrom(lines[gap.line].t - 4)}>Écouter la suite</button>
               <button className="main" onClick={start}>
@@ -130,9 +144,12 @@ export function Game({ song, yt, onScore }: Props) {
             }}
           >
             <input
+              id="answer"
               aria-label="Vos paroles"
               placeholder="À vous…"
               autoFocus
+              // Clavier ouvert : garder les bandeaux et la saisie à l'écran.
+              onFocus={() => setTimeout(() => bars.current?.scrollIntoView({ behavior: "smooth" }), 300)}
               autoComplete="off"
               autoCorrect="off"
               spellCheck={false}
@@ -157,27 +174,39 @@ export function Game({ song, yt, onScore }: Props) {
   return (
     <section className="lyrics">
       <Karaoke song={song} time={time} hideFrom={gap.line} />
-      <p>
-        {points} points, {gap.words.length} mots à trouver
-      </p>
+      <div className="theme">
+        {song.title}
+        <b aria-label={`${points} points`}>{points}</b>
+      </div>
     </section>
   );
 }
 
+const Confetti = () => (
+  <div className="confetti" aria-hidden>
+    {Array.from({ length: 36 }, (_, i) => (
+      <i key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i * 0.17) % 1.2}s` }} />
+    ))}
+  </div>
+);
+
 /** Ligne en cours qui se remplit, et ligne suivante. Rien n'est montré à partir de `hideFrom`. */
 function Karaoke({ song, time, hideFrom = Infinity }: { song: Song; time: number; hideFrom?: number }) {
   const { lines } = song;
-  const i = Math.min(lines.findLastIndex((l) => l.t <= time), hideFrom - 1);
+  const i = Math.min(
+    lines.findLastIndex((l) => l.t <= time),
+    hideFrom - 1,
+  );
   const line = lines[i];
   const next = i + 1 < hideFrom ? lines[i + 1] : undefined;
   const length = line ? Math.min((lines[i + 1]?.t ?? Infinity) - line.t, 1 + toWords(line.text).length * 0.6) : 1;
   const progress = line ? Math.min(1, (time - line.t) / length) : 0;
   return (
-    <div className="karaoke">
-      <p className="line now" style={{ "--p": `${progress * 100}%` } as CSSProperties}>
+    <div className="bars">
+      <p className="bar now" style={{ "--p": `${progress * 100}%` } as CSSProperties}>
         <span>{line?.text || "♪"}</span>
       </p>
-      <p className="line next">{next?.text || "\u00a0"}</p>
+      <p className="bar next">{next?.text}</p>
     </div>
   );
 }

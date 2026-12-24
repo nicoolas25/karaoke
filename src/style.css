@@ -1,106 +1,158 @@
 :root {
   color-scheme: dark;
-  --ink: #fff;
-  --soft: #d9c9ff;
-  --band: #1a0540;
-  --hot: #ff3d9a;
-  --sun: #ffd83d;
-  --good: #35d07f;
-  --bad: #ff5c5c;
+  --night: #04124f;
+  --cyan: #35c8ff;
+  --sung: #ffee32;
+  --good: #5dff9b;
+  --bad: #ff8d8d;
+  --show: "Bebas Neue", "Arial Narrow", sans-serif;
+  /* Dégradé des bandeaux : indigo aux bords, bleu vif au centre */
+  --bar:
+    linear-gradient(#ffffff2e, transparent 45%, #0003),
+    linear-gradient(90deg, #1b1a9e, #0a63dc 50%, #1b1a9e);
   font: 17px/1.45 system-ui, sans-serif;
 }
 * { box-sizing: border-box; min-width: 0; }
 body {
   margin: 0;
   min-height: 100dvh;
-  color: var(--ink);
-  /* Projecteurs de plateau */
-  background:
-    conic-gradient(from 160deg at 15% -10%, transparent 0 8deg, #ff3d9a55 14deg, transparent 22deg),
-    conic-gradient(from 172deg at 85% -10%, transparent 0 10deg, #4aa8ff66 16deg, transparent 24deg),
-    radial-gradient(120% 60% at 50% 110%, #d0208a, transparent),
-    linear-gradient(#2a0a5e, #5a18b8);
-  background-attachment: fixed;
+  color: #fff;
+  background: radial-gradient(circle at 50% 45%, #0b49d6, #0628a0 45%, var(--night)) fixed;
 }
-main { max-width: 760px; margin: auto; padding: 16px; display: grid; gap: 16px; }
-h1 { font-size: clamp(30px, 8vw, 48px); line-height: 1.05; margin: 0; text-wrap: balance; }
-h2 { font-size: 22px; margin: 0; }
+.decor { opacity: 0.75; position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; }
+.turn { transform-origin: 500px 500px; animation: turn 90s linear infinite; }
+.back { animation-direction: reverse; animation-duration: 130s; }
+@keyframes turn { to { transform: rotate(1turn); } }
+
+/* Pendant le chant : le plateau s'éclaire, traversé par un grand faisceau. */
+body:has(.lyrics) {
+  background:
+    radial-gradient(circle at 12% 70%, #8fe4ffaa 0 5px, transparent 9px),
+    radial-gradient(circle at 88% 78%, #8fe4ff99 0 7px, transparent 12px),
+    radial-gradient(circle at 30% 90%, #8fe4ff88 0 4px, transparent 8px),
+    radial-gradient(circle at 66% 95%, #8fe4ff77 0 6px, transparent 10px),
+    linear-gradient(118deg, transparent 52%, #1fb2ff66 60%, #d8fbffdd 66%, #35c8ff99 69%, transparent 78%),
+    linear-gradient(200deg, #0a3fe0, #0c6cf2 60%, #0733b8) fixed;
+}
+body:has(.lyrics) .decor { opacity: 0.35; }
+/* La musique d'abord : pas d'animation de fond pendant la lecture. */
+body:has(.lyrics) .turn { animation-play-state: paused; }
+
+.confetti { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.confetti i { position: absolute; top: -20px; width: 9px; height: 16px; background: var(--sung); animation: fall 2.6s linear both; }
+.confetti i:nth-child(3n) { background: #fff; }
+.confetti i:nth-child(3n + 1) { background: var(--cyan); }
+@keyframes fall { to { transform: translateY(110dvh) rotate(2turn); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .turn, .word { animation: none; }
+  .confetti { display: none; }
+}
+
+main { max-width: 760px; margin: auto; padding: 12px 16px 32px; display: grid; gap: 16px; }
+h1, h2, button, .bar, .card, .theme, .size, legend { font-family: var(--show); font-weight: 400; letter-spacing: 0.02em; text-transform: uppercase; }
+h1 { font-size: clamp(54px, 16vw, 96px); line-height: 0.9; margin: 0; text-shadow: 0 0 24px var(--cyan); }
+h2 { font-size: 30px; line-height: 1.1; margin: 0; }
 p { margin: 0; }
-a { color: var(--sun); }
-.home { padding-top: 48px; }
+a { color: #9be4ff; }
+.home { padding-top: 48px; text-shadow: 0 0 8px var(--night), 0 0 3px var(--night); }
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
 form.row, .add .row { flex-wrap: nowrap; }
 
-button, input, select, textarea {
-  font: inherit;
-  color: inherit;
-  min-height: 46px;
-  padding: 8px 16px;
-  border-radius: 12px;
-  border: 1px solid #ffffff40;
-  background: #ffffff1f;
+input, select, textarea, button { font-size: 17px; color: inherit; min-height: 48px; padding: 8px 16px; border-radius: 10px; }
+input, select, textarea { width: 100%; font-family: inherit; background: var(--night); border: 2px solid #4a8dff; }
+button { cursor: pointer; flex: none; font-size: 21px; background: var(--bar); border: 2px solid #8ec5ff; }
+button:disabled { opacity: 0.5; cursor: default; }
+.main { background: linear-gradient(#fff36b, #ffd400); color: var(--night); border-color: #fff; }
+.quiet { background: #04124fb0; border-color: transparent; padding-inline: 12px; }
+:focus-visible { outline: 3px solid var(--sung); outline-offset: 2px; }
+.error { color: #ffd0d0; }
+
+/* Bandeau de paroles : crochets blancs aux quatre coins */
+.bars { display: grid; gap: 8px; }
+.bar {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 10px;
+  min-height: 56px;
+  padding: 8px 18px 6px;
+  border-radius: 10px;
+  background: var(--bar);
+  box-shadow: inset 0 0 0 1px #5ea8ff80, 0 4px 16px #0006;
+  font-size: clamp(25px, 7vw, 38px);
+  line-height: 1.1;
+  text-align: center;
+  text-wrap: balance;
 }
-input, select, textarea { width: 100%; background: var(--band); }
-button { cursor: pointer; flex: none; }
-button:disabled { opacity: 0.45; cursor: default; }
-.main { background: var(--sun); color: #2a0a5e; border-color: transparent; font-weight: 700; }
-.quiet { background: none; border-color: transparent; padding-inline: 8px; }
-:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
-.error { color: #ffc2c2; }
-
-.add, .setup, .choose { display: grid; gap: 12px; }
-.add label { font-weight: 700; }
-.songs, .sync, .boxes { list-style: none; margin: 0; padding: 0; }
-.songs { display: grid; gap: 8px; }
-.songs li { display: flex; gap: 4px; }
-.song { flex: 1; display: grid; grid-template-columns: 1fr auto; text-align: left; }
-.song span { color: var(--soft); grid-row: 2; }
-.song b { grid-area: 1 / 2 / 3; align-self: center; color: var(--sun); }
-
-/* YouTube demande un lecteur visible d'au moins 200 x 200 px. */
-.player { width: min(100%, 420px); height: 236px; margin: auto; border-radius: 16px; overflow: hidden; background: #000; }
-.player iframe { display: block; width: 100%; height: 100%; border: 0; }
-
-.sync { display: grid; gap: 6px; }
-.sync button { width: 100%; text-align: left; }
-.sync .now { background: var(--hot); }
-.sync button:disabled { opacity: 0.7; }
-
-.choose { text-align: center; }
-.size { display: grid; }
-.size strong { font-size: 40px; line-height: 1.2; color: var(--sun); }
-.size input { padding: 0; accent-color: var(--sun); background: none; border: 0; }
-.moments { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 0; padding: 0; border: 0; }
-.moments legend { padding: 0 0 8px; margin: auto; }
-.moments [aria-pressed="true"] { background: var(--hot); border-color: #fff; font-weight: 700; }
-.check { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; }
-.check input { width: 22px; min-height: 22px; accent-color: var(--sun); }
-
-.lyrics { display: grid; gap: 16px; text-align: center; }
-.karaoke, .boxes { margin-inline: calc(50% - 50vw); padding: 24px 16px; background: var(--band); border-block: 3px solid var(--hot); }
-.line { font-size: clamp(22px, 6vw, 34px); font-weight: 700; line-height: 1.25; text-wrap: balance; }
-.line.now span {
-  background: linear-gradient(90deg, var(--sun) var(--p), #fff var(--p));
+.bar::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border: 3px solid #fff;
+  border-radius: 13px;
+  pointer-events: none;
+  mask:
+    linear-gradient(90deg, #000 16px, transparent 16px calc(100% - 16px), #000 0) intersect,
+    linear-gradient(#000 34%, transparent 34% 66%, #000 0);
+}
+/* Texte en ligne : le remplissage suit la phrase d'une ligne à l'autre. */
+.now { display: block; align-content: center; }
+.now span {
+  background: linear-gradient(90deg, var(--sung) var(--p), #fff var(--p));
   background-clip: text;
   color: transparent;
 }
-.line.next, .line.past { font-size: clamp(18px, 4.6vw, 24px); color: var(--soft); font-weight: 500; }
-.boxes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.boxes li {
-  min-width: 72px;
-  min-height: 48px;
-  padding: 6px 12px;
-  display: grid;
-  place-items: center;
-  border-radius: 8px;
-  background: #4aa8ff40;
-  border: 2px solid #7cc4ff;
-  font-size: 21px;
-  font-weight: 700;
-}
-.boxes .filled { background: #fff; color: #2a0a5e; }
-.boxes .good { background: var(--good); border-color: var(--good); color: #06301a; }
-.boxes .bad { background: var(--bad); border-color: var(--bad); color: #360000; }
-.lyrics form { display: grid; gap: 10px; }
+.sung { display: block; color: var(--sung); cursor: text; }
+.word { display: inline-block; min-width: 38px; height: 1.2em; margin: 2px 4px; border-bottom: 3px solid var(--sung); vertical-align: bottom; animation: appear 0.35s backwards; }
+@keyframes appear { from { transform: scaleX(0); opacity: 0; } }
+.word.good { color: var(--good); border-color: var(--good); }
+.word.bad { color: var(--bad); border-color: var(--bad); }
+
+/* Carte de chanson et bandeau de thème */
+.card, .theme { background: var(--bar); border: 2px solid #cfe8ff; border-radius: 10px; box-shadow: 0 0 14px #2f8dff, inset 0 0 12px #2f8dff80; text-align: center; }
+.card { display: grid; gap: 2px; padding: 14px 16px 10px; line-height: 1.05; }
+.card strong { font-weight: 400; font-size: 32px; text-wrap: balance; }
+.card span { color: var(--cyan); font-size: 20px; }
+.theme { position: relative; padding: 9px 64px 6px; font-size: 24px; line-height: 1.15; }
+.card b, .theme b { font-weight: 400; color: #bdeaff; }
+.theme b { position: absolute; right: 14px; }
+.songs, .sync { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.songs li { display: flex; gap: 4px; align-items: center; }
+.songs .card { flex: 1; position: relative; padding-inline: 56px; }
+.songs b { position: absolute; right: 16px; top: calc(50% - 12px); font-size: 24px; }
+
+/* YouTube demande un lecteur visible d'au moins 200 x 200 px. */
+.player { position: relative; z-index: 1; width: 100%; aspect-ratio: 16 / 9; min-height: 200px; max-height: 50dvh; border-radius: 10px; overflow: hidden; background: #000; box-shadow: 0 0 0 2px #8ec5ff, 0 0 24px #2f8dff; }
+.player iframe { display: block; width: 100%; height: 100%; border: 0; }
+
+.add, .setup, .choose, .lyrics, .lyrics form { display: grid; gap: 14px; }
+.add label { font-weight: 700; }
+.sync { gap: 6px; }
+.sync button { width: 100%; }
+.sync .now { color: var(--sung); border-color: var(--sung); }
+.choose, .lyrics { text-align: center; }
+.size, legend { font-size: 24px; text-shadow: 0 0 8px var(--night), 0 0 4px var(--night); }
+.size { display: grid; }
+.size input { appearance: none; padding: 0; background: linear-gradient(var(--night), var(--night)) center / 100% 12px no-repeat; border: 0; }
+.size input::-webkit-slider-thumb { appearance: none; width: 34px; height: 34px; border-radius: 10px; background: var(--sung); border: 3px solid #fff; }
+.size input::-moz-range-thumb { width: 28px; height: 28px; border-radius: 10px; background: var(--sung); border: 3px solid #fff; }
+.moments { display: grid; grid-template-columns: repeat(4, auto); gap: 8px; margin: 0; padding: 0; border: 0; }
+.moments button { padding-inline: 4px; }
+.moments legend { padding: 0 0 6px; margin: auto; }
+.moments [aria-pressed="true"] { color: var(--sung); border-color: var(--sung); box-shadow: 0 0 14px var(--sung); }
+.check { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; }
+.check input { width: 22px; min-height: 22px; flex: none; accent-color: var(--sung); }
 .lyrics form input { font-size: 20px; text-align: center; }
+.lyrics form p, .lyrics > p { text-shadow: 0 1px 4px var(--night); }
+.lyrics .bars { scroll-margin-top: 12px; }
 .lyrics .row { justify-content: center; }
+
+/* Téléphone couché : vidéo à gauche, jeu à droite */
+@media (orientation: landscape) and (max-height: 520px) {
+  .stage { max-width: none; grid-template-columns: 1fr 1.2fr; align-items: start; }
+  .stage nav { grid-column: 1 / -1; }
+  .stage .player { position: sticky; top: 12px; }
+}

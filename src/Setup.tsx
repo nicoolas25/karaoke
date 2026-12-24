@@ -45,7 +45,10 @@ export function Setup({ id, song, yt, onSave }: Props) {
   const sung = lines.filter((l) => l.text);
   const time = yt.time - offset;
   // Fenêtre de lignes autour de l'instant courant.
-  const at = Math.max(0, sung.findLastIndex((l) => l.t <= time));
+  const at = Math.max(
+    0,
+    sung.findLastIndex((l) => l.t <= time),
+  );
   const from = Math.max(0, at - 1);
 
   return (
@@ -58,7 +61,12 @@ export function Setup({ id, song, yt, onSave }: Props) {
           searchLyrics(query).then(show).catch(fail);
         }}
       >
-        <input aria-label="Artiste et titre" placeholder="Artiste et titre" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input
+          aria-label="Artiste et titre"
+          placeholder="Artiste et titre"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
         <button>Chercher</button>
       </form>
       {status && <p role="status">{status}</p>}
@@ -126,7 +134,9 @@ export function Setup({ id, song, yt, onSave }: Props) {
           value={pasted}
           onChange={(e) => setPasted(e.target.value)}
         />
-        {pasted && !pastedLines.length && <p className="error">Chaque ligne doit commencer par son minutage, comme [00:12.50].</p>}
+        {pasted && !pastedLines.length && (
+          <p className="error">Chaque ligne doit commencer par son minutage, comme [00:12.50].</p>
+        )}
       </details>
     </section>
   );
