@@ -141,8 +141,13 @@ button:disabled { opacity: 0.5; cursor: default; }
 .size input::-moz-range-thumb { width: 28px; height: 28px; border-radius: 10px; background: var(--sung); border: 3px solid #fff; }
 .moments { display: grid; grid-template-columns: repeat(4, auto); gap: 8px; margin: 0; padding: 0; border: 0; }
 .moments button { padding-inline: 4px; }
+.moments:last-of-type { margin-bottom: -4px; }
 .moments legend { padding: 0 0 6px; margin: auto; }
 .moments [aria-pressed="true"] { color: var(--sung); border-color: var(--sung); box-shadow: 0 0 14px var(--sung); }
+.structure { display: flex; gap: 2px; height: 16px; }
+.structure i { flex: 1; border-radius: 2px; background: #6fa8ff80; }
+.structure .refrain { background: var(--sung); }
+.structure .piege { background: #ff8a3d; }
 .check { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; }
 .check input { width: 22px; min-height: 22px; flex: none; accent-color: var(--sung); }
 .lyrics form input { font-size: 20px; text-align: center; }

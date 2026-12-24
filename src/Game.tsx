@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { check, MOMENTS, pickGap, POINTS_PER_WORD, toWords, type Gap, type Moment } from "./game";
+import { check, MOMENTS, pickGap, POINTS_PER_WORD, type Gap, type Moment, type Passage } from "./game";
+import { toWords, type Line } from "./text";
+import { analyse } from "./structure";
 import type { Song } from "./songs";
 import type { useYouTube } from "./youtube";
 
@@ -10,10 +12,13 @@ type Phase = "choose" | "sing" | "guess" | "result";
 const LEAD = 0.25;
 const SHORT_INTRO = 30;
 
+const PASSAGES: Record<Passage, string> = { tous: "Tous", refrain: "Refrain", couplet: "Couplet", piege: "Piège" };
+
 export function Game({ song, yt, onScore }: Props) {
   const [phase, setPhase] = useState<Phase>("choose");
   const [size, setSize] = useState(5);
   const [moment, setMoment] = useState<Moment>("Au hasard");
+  const [passage, setPassage] = useState<Passage>("tous");
   const [gap, setGap] = useState<Gap | null>(null);
   const [answer, setAnswer] = useState("");
   const [hint, setHint] = useState(false);
@@ -42,7 +47,7 @@ export function Game({ song, yt, onScore }: Props) {
   };
 
   const start = () => {
-    const next = pickGap(lines, size, moment);
+    const next = pickGap(lines, size, moment, passage);
     if (!next) return;
     armed.current = false;
     setGap(next);
@@ -53,7 +58,7 @@ export function Game({ song, yt, onScore }: Props) {
   };
 
   if (phase === "choose" || !gap) {
-    const possible = pickGap(lines, size, moment) !== null;
+    const possible = pickGap(lines, size, moment, passage) !== null;
     return (
       <section className="choose">
         <div className="theme">
@@ -69,13 +74,28 @@ export function Game({ song, yt, onScore }: Props) {
           <input type="range" min={1} max={15} value={size} onChange={(e) => setSize(Number(e.target.value))} />
         </label>
         <fieldset className="moments">
-          <legend>Où couper la chanson ?</legend>
+          <legend>À quel moment ?</legend>
           {(Object.keys(MOMENTS) as Moment[]).map((m) => (
             <button key={m} aria-pressed={m === moment} onClick={() => setMoment(m)}>
               {m}
             </button>
           ))}
         </fieldset>
+        <fieldset className="moments">
+          <legend>Dans quel passage ?</legend>
+          {(Object.keys(PASSAGES) as Passage[]).map((p) => (
+            <button
+              key={p}
+              aria-pressed={p === passage}
+              disabled={p !== passage && !pickGap(lines, size, "Au hasard", p)}
+              onClick={() => setPassage(p)}
+            >
+              {PASSAGES[p]}
+            </button>
+          ))}
+        </fieldset>
+        <Structure lines={lines} />
+        {passage === "piege" && <p>Un refrain dont les mots changent.</p>}
         <label className="check">
           <input type="checkbox" checked={short} onChange={(e) => setShort(e.target.checked)} />
           Démarrer {SHORT_INTRO} s avant la coupure
@@ -181,6 +201,13 @@ export function Game({ song, yt, onScore }: Props) {
     </section>
   );
 }
+
+/** La chanson d'un coup d'œil, du début à la fin : un trait par ligne, coloré selon le passage. */
+const Structure = ({ lines }: { lines: Line[] }) => (
+  <div className="structure" role="img" aria-label="Position des refrains dans la chanson">
+    {analyse(lines).map((kind, i) => kind && <i key={i} className={kind} />)}
+  </div>
+);
 
 const Confetti = () => (
   <div className="confetti" aria-hidden>

@@ -1,4 +1,4 @@
-import { normalize } from "./game";
+import { normalize } from "./text";
 
 export type Track = {
   id: number;
@@ -12,7 +12,10 @@ export type Track = {
 export const cleanTitle = (title: string) =>
   title
     .replace(/\([^)]*\)|\[[^\]]*\]/g, " ")
-    .replace(/\b(clip|vid[ée]o|audio|officiel(le)?|official|music|lyrics?|paroles|karaok[ée]|remaster(ed|is[ée])?|HD|4K)(?![\p{L}])/giu, " ")
+    .replace(
+      /\b(clip|vid[ée]o|audio|officiel(le)?|official|music|lyrics?|paroles|karaok[ée]|remaster(ed|is[ée])?|HD|4K)(?![\p{L}])/giu,
+      " ",
+    )
     .replace(/[-–—|:"«»•]/g, " ")
     .replace(/\s+/g, " ")
     .trim();

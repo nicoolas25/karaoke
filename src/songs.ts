@@ -1,4 +1,4 @@
-import type { Line } from "./game";
+import type { Line } from "./text";
 
 export type Song = {
   videoId: string;
