@@ -14,7 +14,7 @@ const videos = JSON.parse(await readFile("data/videos.json", "utf8"));
 const res = await fetch(SOURCE);
 if (!res.ok) throw new Error(`Données indisponibles : ${res.status}`);
 const [header, ...rows] = (await res.text()).trim().split(/\r?\n/).map(parseRow);
-if (header.slice(0, 3).join() !== "name,singer,date") throw new Error(`Format inattendu : ${header}`);
+if (header.slice(0, 4).join() !== "name,singer,date,category") throw new Error(`Format inattendu : ${header}`);
 
 const videoOf = (title, artist) => {
   const [video, duration] = videos[`${title}|${artist}`] ?? [];
@@ -25,15 +25,18 @@ const updated = rows.reduce((max, [, , date]) => (date > max ? date : max), "");
 const since = `${Number(updated.slice(0, 4)) - RECENT_YEARS}${updated.slice(4)}`;
 
 const songs = new Map();
-for (const [name, artist, date] of rows) {
+for (const [name, artist, date, category] of rows) {
   const key = `${name}|${artist}`;
   // Le wiki précise l'interprète entre parenthèses pour les titres homonymes.
   const title = name.replace(/\s*\([^)]*\)$/, "") || name;
-  const song = songs.get(key) ?? { title, artist, total: 0, recent: 0, ...videoOf(title, artist) };
-  song.total++;
-  if (date > since) song.recent++;
+  // Passages par liste : [depuis toujours, depuis 2 ans]. « Classique » : toutes les autres manches.
+  const song = songs.get(key) ?? { title, artist, classic: [0, 0], same: [0, 0], ...videoOf(title, artist) };
+  const count = category === "Même chanson" ? song.same : song.classic;
+  count[0]++;
+  if (date > since) count[1]++;
   songs.set(key, song);
 }
+if (![...songs.values()].some((s) => s.same[1])) throw new Error("Plus aucune « Même chanson »");
 if (songs.size < 1000) throw new Error(`Seulement ${songs.size} chansons`);
 
 await mkdir("public", { recursive: true });

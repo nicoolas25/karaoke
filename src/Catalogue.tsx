@@ -4,19 +4,22 @@ import type { Wanted } from "./lyrics";
 import type { Song } from "./songs";
 import { normalize } from "./text";
 
-type Entry = Wanted & { total: number; recent: number };
+/** Passages dans chaque liste : [depuis toujours, depuis 2 ans]. */
+type Entry = Wanted & { classic: [number, number]; same: [number, number] };
 type Data = { updated: string; songs: Entry[] };
 type Props = { songs: Song[]; onPick: (videoId: string, song: Wanted) => void; onBack: () => void };
 
 const PAGE = 50;
-const SORTS = { recent: "Depuis 2 ans", total: "Depuis toujours" } as const;
+const LISTS = { classic: "Classique", same: "Même chanson" } as const;
+const PERIODS = ["Depuis toujours", "Depuis 2 ans"];
 
 /** Chansons de l'émission, les plus jouées d'abord. */
 export function Catalogue({ songs, onPick, onBack }: Props) {
   const [data, setData] = useState<Data>();
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<keyof typeof SORTS>("recent");
+  const [list, setList] = useState<keyof typeof LISTS>("classic");
+  const [period, setPeriod] = useState(1);
   const [shown, setShown] = useState(PAGE);
   const [picked, setPicked] = useState<Entry>();
 
@@ -39,8 +42,8 @@ export function Catalogue({ songs, onPick, onBack }: Props) {
     return <FindVideo auto song={picked} onFound={(id) => onPick(id, picked)} onBack={() => setPicked(undefined)} />;
 
   const found = (data?.songs ?? [])
-    .filter((e) => e[sort] > 0 && normalize(e.title + e.artist).includes(normalize(query)))
-    .sort((a, b) => b[sort] - a[sort] || b.total - a.total);
+    .filter((e) => e[list][period] > 0 && normalize(e.title + e.artist).includes(normalize(query)))
+    .sort((a, b) => b[list][period] - a[list][period] || b[list][0] - a[list][0]);
 
   return (
     <main className="home">
@@ -50,6 +53,20 @@ export function Catalogue({ songs, onPick, onBack }: Props) {
         </button>
       </nav>
       <h2>Chansons de l'émission</h2>
+      <div className="tabs">
+        {(Object.keys(LISTS) as (keyof typeof LISTS)[]).map((l) => (
+          <button
+            key={l}
+            aria-pressed={l === list}
+            onClick={() => {
+              setList(l);
+              setShown(PAGE);
+            }}
+          >
+            {LISTS[l]}
+          </button>
+        ))}
+      </div>
       <input
         type="search"
         aria-label="Titre ou artiste"
@@ -61,9 +78,9 @@ export function Catalogue({ songs, onPick, onBack }: Props) {
         }}
       />
       <div className="moments">
-        {(Object.keys(SORTS) as (keyof typeof SORTS)[]).map((s) => (
-          <button key={s} aria-pressed={s === sort} onClick={() => setSort(s)}>
-            {SORTS[s]}
+        {[1, 0].map((p) => (
+          <button key={p} aria-pressed={p === period} onClick={() => setPeriod(p)}>
+            {PERIODS[p]}
           </button>
         ))}
       </div>
@@ -71,7 +88,7 @@ export function Catalogue({ songs, onPick, onBack }: Props) {
       {data && (
         <p>
           {found.length} chansons, dont {found.filter((e) => e.video).length} prêtes à jouer. Pour les autres, en
-          pointillés, il reste à choisir la vidéo. À droite, le nombre de passages dans l'émission.
+          pointillés, il reste à choisir la vidéo. À droite, le nombre de passages dans cette liste.
         </p>
       )}
       <ul className="songs">
@@ -80,7 +97,7 @@ export function Catalogue({ songs, onPick, onBack }: Props) {
             <button className={`card ${owned(e) ? "owned" : e.video ? "" : "todo"}`} onClick={() => pick(e)}>
               <strong>{e.title}</strong>
               <span>{e.artist}</span>
-              <b aria-label={`${e[sort]} passages`}>{e[sort]}</b>
+              <b aria-label={`${e[list][period]} passages`}>{e[list][period]}</b>
             </button>
           </li>
         ))}
