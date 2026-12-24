@@ -1,5 +1,8 @@
 import { normalize } from "./text";
 
+/** Chanson choisie dans la liste, avant de connaître sa vidéo. */
+export type Wanted = { title: string; artist: string };
+
 export type Track = {
   id: number;
   trackName: string;
@@ -33,6 +36,17 @@ export const byDuration = (tracks: Track[], duration: number) => {
   const gap = (t: Track) => (duration ? Math.abs((t.duration ?? Infinity) - duration) : 0);
   return tracks.toSorted((a, b) => gap(a) - gap(b) || 0);
 };
+
+/** Paroles d'une chanson dont on connaît le titre et l'interprète. */
+export async function findKnown({ title, artist }: Wanted) {
+  const plain = title.replace(/\([^)]*\)/g, " ").trim() || title;
+  const lead = artist.split(/ feat\.? | & |, /i)[0];
+  for (const query of [`${lead} ${plain}`, plain]) {
+    const tracks = await searchLyrics(query);
+    if (tracks.length) return { query, tracks };
+  }
+  return { query: `${lead} ${plain}`, tracks: [] };
+}
 
 /** « Artiste - Titre » se suffit ; sinon on ajoute le nom de la chaîne. */
 export async function findLyrics(title: string, channel: string) {

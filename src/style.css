@@ -161,3 +161,9 @@ button:disabled { opacity: 0.5; cursor: default; }
   .stage nav { grid-column: 1 / -1; }
   .stage .player { position: sticky; top: 12px; }
 }
+
+.button { display: grid; place-items: center; min-height: 48px; border-radius: 10px; border: 2px solid #fff; font: 21px var(--show); text-transform: uppercase; text-decoration: none; text-shadow: none; }
+a.main { color: var(--night); }
+.main { text-shadow: none; }
+.owned { border-color: var(--sung); }
+summary { min-height: 44px; align-content: center; cursor: pointer; }

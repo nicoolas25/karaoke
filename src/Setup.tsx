@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { parseLrc } from "./game";
-import { byDuration, cleanTitle, findLyrics, searchLyrics, type Track } from "./lyrics";
+import { byDuration, cleanTitle, findKnown, findLyrics, searchLyrics, type Track, type Wanted } from "./lyrics";
 import type { Song } from "./songs";
 import type { useYouTube } from "./youtube";
 
-type Props = { id: string; song?: Song; yt: ReturnType<typeof useYouTube>; onSave: (s: Song) => void };
+type Props = { id: string; wanted?: Wanted; song?: Song; yt: ReturnType<typeof useYouTube>; onSave: (s: Song) => void };
 
 /** Trouve les paroles puis les cale sur la vidéo. */
-export function Setup({ id, song, yt, onSave }: Props) {
+export function Setup({ id, wanted, song, yt, onSave }: Props) {
   const [query, setQuery] = useState(song ? `${song.artist} ${song.title}` : "");
   const [found, setFound] = useState<Track[]>([]);
   const [picked, setPicked] = useState<number | null>(null);
@@ -24,9 +24,9 @@ export function Setup({ id, song, yt, onSave }: Props) {
   const fail = () => setStatus("Le site de paroles ne répond pas. Réessayez dans un instant.");
 
   useEffect(() => {
-    if (song || !title) return;
+    if (song || !(wanted || title)) return;
     let alive = true;
-    findLyrics(title, author)
+    (wanted ? findKnown(wanted) : findLyrics(title, author))
       .then((r) => {
         if (!alive) return;
         setQuery(r.query);
@@ -70,7 +70,7 @@ export function Setup({ id, song, yt, onSave }: Props) {
         <button>Chercher</button>
       </form>
       {status && <p role="status">{status}</p>}
-      {!title && !song && yt.ready && !found.length && <p>Titre introuvable : saisissez-le ci-dessus.</p>}
+      {!title && !song && !wanted && yt.ready && !found.length && <p>Titre introuvable : saisissez-le ci-dessus.</p>}
 
       {tracks.length > 1 && !pastedLines.length && (
         <select aria-label="Version des paroles" value={track?.id} onChange={(e) => setPicked(Number(e.target.value))}>
@@ -112,8 +112,8 @@ export function Setup({ id, song, yt, onSave }: Props) {
             onClick={() =>
               onSave({
                 videoId: id,
-                title: track?.trackName ?? song?.title ?? (query || cleanTitle(title)),
-                artist: track?.artistName ?? song?.artist ?? author,
+                title: wanted?.title ?? track?.trackName ?? song?.title ?? (query || cleanTitle(title)),
+                artist: wanted?.artist ?? track?.artistName ?? song?.artist ?? author,
                 lines,
                 offset,
                 best: song?.best ?? 0,

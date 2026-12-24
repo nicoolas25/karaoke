@@ -2,6 +2,8 @@ name: Deploy
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: "0 5 * * 1" # met à jour la liste des chansons chaque lundi
 permissions:
   contents: read
 jobs:

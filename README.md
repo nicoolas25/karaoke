@@ -7,5 +7,7 @@ Karaoké d'entraînement : la musique (YouTube) et les paroles (LRCLIB) s'arrêt
     npm test
     npm run build   # site statique dans dist/
 
+La liste des chansons et leur nombre de passages viennent du [wiki Fandom NOPLP](https://n-oubliez-pas-les-paroles.fandom.com/fr/) (CC BY-SA), via [noplp-stats](https://github.com/MickaelFontes/noplp-stats). `catalogue.json` en est dérivé et reste sous CC BY-SA.
+
 Aucune parole n'est stockée dans le code : elles sont téléchargées dans le navigateur, qui garde aussi votre liste de chansons.
 La page doit être servie en HTTP(S) ; ouverte comme fichier, YouTube refuse la lecture (erreur 153).

@@ -36,6 +36,26 @@ export const videoId = (url: string) =>
   url.trim().match(/^[\w-]{11}$/)?.[0] ??
   null;
 
+const KEY = "cle-youtube";
+export const youtubeKey = () => localStorage.getItem(KEY) ?? "";
+export const saveYoutubeKey = (key: string) => localStorage.setItem(KEY, key.trim());
+
+/** Première vidéo lisible hors de YouTube. Demande une clé d'API (100 recherches gratuites par jour). */
+export async function findVideo(query: string): Promise<string | null> {
+  const params = new URLSearchParams({
+    key: youtubeKey(),
+    part: "id",
+    type: "video",
+    videoEmbeddable: "true",
+    maxResults: "1",
+    regionCode: "FR",
+    q: query,
+  });
+  const res = await fetch(`https://www.googleapis.com/youtube/v3/search?${params}`);
+  if (!res.ok) throw new Error(res.status === 403 ? "Clé refusée ou quota du jour épuisé." : "Clé YouTube invalide.");
+  return (await res.json()).items[0]?.id.videoId ?? null;
+}
+
 const errorMessage = (code: number) =>
   code === 101 || code === 150
     ? "Cette vidéo interdit la lecture hors de YouTube. Essayez une autre version."

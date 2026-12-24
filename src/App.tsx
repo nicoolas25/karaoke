@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Game } from "./Game";
+import { Catalogue } from "./Catalogue";
+import type { Wanted } from "./lyrics";
 import { Setup } from "./Setup";
 import { loadSongs, saveSongs, type Song } from "./songs";
 import { useYouTube, videoId } from "./youtube";
@@ -8,6 +10,13 @@ export function App() {
   const [songs, setSongs] = useState(loadSongs);
   const [current, setCurrent] = useState<string | null>(null);
 
+  const [browsing, setBrowsing] = useState(false);
+  const [wanted, setWanted] = useState<Wanted>();
+
+  const open = (id: string, song?: Wanted) => {
+    setWanted(song);
+    setCurrent(id);
+  };
   const update = (next: Song[]) => {
     setSongs(next);
     saveSongs(next);
@@ -19,29 +28,33 @@ export function App() {
       <SongScreen
         key={current}
         id={current}
+        wanted={wanted}
         song={songs.find((s) => s.videoId === current)}
         onSave={save}
         onBack={() => setCurrent(null)}
       />
     );
 
+  if (browsing) return <Catalogue songs={songs} onPick={open} onBack={() => setBrowsing(false)} />;
+
   return (
     <main className="home">
       <h1>À vous de chanter</h1>
       <p>La musique s'arrête, les paroles aussi. À vous de trouver la suite.</p>
-      <AddSong onAdd={setCurrent} />
+      <button className="main" onClick={() => setBrowsing(true)}>
+        Chansons de l'émission
+      </button>
+      <AddSong onAdd={open} />
       {songs.length > 0 && (
         <>
           <div className="row">
             <h2>Mes chansons</h2>
-            <button onClick={() => setCurrent(songs[Math.floor(Math.random() * songs.length)].videoId)}>
-              Au hasard
-            </button>
+            <button onClick={() => open(songs[Math.floor(Math.random() * songs.length)].videoId)}>Au hasard</button>
           </div>
           <ul className="songs">
             {songs.map((s) => (
               <li key={s.videoId}>
-                <button className="card" onClick={() => setCurrent(s.videoId)}>
+                <button className="card" onClick={() => open(s.videoId)}>
                   <strong>{s.title}</strong>
                   <span>{s.artist}</span>
                   {s.best > 0 && <b aria-label={`Record : ${s.best} points`}>{s.best}</b>}
@@ -88,16 +101,16 @@ function AddSong({ onAdd }: { onAdd: (id: string) => void }) {
   );
 }
 
-type ScreenProps = { id: string; song?: Song; onSave: (s: Song) => void; onBack: () => void };
+type ScreenProps = { id: string; wanted?: Wanted; song?: Song; onSave: (s: Song) => void; onBack: () => void };
 
-function SongScreen({ id, song, onSave, onBack }: ScreenProps) {
+function SongScreen({ id, wanted, song, onSave, onBack }: ScreenProps) {
   const yt = useYouTube(id);
   const [editing, setEditing] = useState(!song);
   return (
     <main className="stage">
       <nav className="row">
         <button className="quiet" onClick={onBack}>
-          ← Mes chansons
+          ← Retour
         </button>
         {song && !editing && (
           <button className="quiet" onClick={() => setEditing(true)}>
@@ -112,6 +125,7 @@ function SongScreen({ id, song, onSave, onBack }: ScreenProps) {
       ) : (
         <Setup
           id={id}
+          wanted={wanted}
           song={song}
           yt={yt}
           onSave={(s) => {
