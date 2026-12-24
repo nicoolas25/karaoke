@@ -136,9 +136,9 @@ button:disabled { opacity: 0.5; cursor: default; }
 .choose, .lyrics { text-align: center; }
 .size, legend { font-size: 24px; text-shadow: 0 0 8px var(--night), 0 0 4px var(--night); }
 .size { display: grid; }
-.size input { appearance: none; padding: 0; background: linear-gradient(var(--night), var(--night)) center / 100% 12px no-repeat; border: 0; }
-.size input::-webkit-slider-thumb { appearance: none; width: 34px; height: 34px; border-radius: 10px; background: var(--sung); border: 3px solid #fff; }
-.size input::-moz-range-thumb { width: 28px; height: 28px; border-radius: 10px; background: var(--sung); border: 3px solid #fff; }
+.size input, .offset input { appearance: none; padding: 0; background: linear-gradient(var(--night), var(--night)) center / 100% 12px no-repeat; border: 0; }
+.size input::-webkit-slider-thumb, .offset input::-webkit-slider-thumb { appearance: none; width: 34px; height: 34px; border-radius: 10px; background: var(--sung); border: 3px solid #fff; }
+.size input::-moz-range-thumb, .offset input::-moz-range-thumb { width: 28px; height: 28px; border-radius: 10px; background: var(--sung); border: 3px solid #fff; }
 .moments { display: grid; grid-template-columns: repeat(4, auto); gap: 8px; margin: 0; padding: 0; border: 0; }
 .moments button { padding-inline: 4px; }
 .moments:last-of-type { margin-bottom: -4px; }
@@ -170,3 +170,9 @@ summary { min-height: 44px; align-content: center; cursor: pointer; }
 .todo { border-style: dashed; box-shadow: none; }
 .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .tabs [aria-pressed="true"] { color: var(--sung); border-color: var(--sung); box-shadow: 0 0 14px var(--sung); }
+.offset { display: grid; grid-template-columns: 56px 1fr 1fr 56px; gap: 4px 10px; align-items: center; }
+.offset output { grid-column: 1 / -1; text-align: center; }
+.offset input { grid-column: 2 / 4; min-width: 0; width: 100%; touch-action: none; }
+.offset button { padding-inline: 0; font-size: 28px; }
+.offset small { grid-column: span 2; }
+.offset small:last-child { text-align: right; }
