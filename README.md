@@ -11,5 +11,7 @@ La liste des chansons et leur nombre de passages viennent du [wiki Fandom NOPLP]
 
 `data/videos.json` associe une vidéo YouTube (et sa durée) aux chansons de la liste. Pour en ajouter une : `"titre|artiste": ["identifiant", secondes]`.
 
+Par défaut, le texte affiché et corrigé est celui de l'émission, lu page par page sur le wiki par le navigateur, puis posé sur les temps de LRCLIB (`src/align.ts`).
+
 Aucune parole n'est stockée dans le code : elles sont téléchargées dans le navigateur, qui garde aussi votre liste de chansons.
 La page doit être servie en HTTP(S) ; ouverte comme fichier, YouTube refuse la lecture (erreur 153).

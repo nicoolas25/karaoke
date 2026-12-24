@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FindVideo } from "./FindVideo";
 import { Game } from "./Game";
 import { Catalogue } from "./Catalogue";
 import type { Wanted } from "./lyrics";
 import { Setup } from "./Setup";
 import { loadSongs, saveSongs, type Song } from "./songs";
+import { withShowLyrics } from "./wiki";
 import { useYouTube, videoId } from "./youtube";
 
 export function App() {
@@ -135,6 +136,20 @@ type ScreenProps = {
 function SongScreen({ id, wanted, song, onSave, onReplace, onBack }: ScreenProps) {
   const yt = useYouTube(id);
   const [editing, setEditing] = useState(!song);
+
+  // Après chaque calage, on cherche le texte de l'émission. En cas de panne, on réessaiera à la prochaine ouverture.
+  const pending = song && song.wiki === undefined ? song : null;
+  useEffect(() => {
+    if (!pending) return;
+    let alive = true;
+    withShowLyrics(pending)
+      .then((s) => alive && onSave(s))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [pending]);
+
   return (
     <main className="stage">
       <nav className="row">
@@ -153,7 +168,7 @@ function SongScreen({ id, wanted, song, onSave, onReplace, onBack }: ScreenProps
       <div className="player" ref={yt.host} />
       {yt.error && <p className="error">{yt.error}</p>}
       {song && !editing ? (
-        <Game song={song} yt={yt} onScore={(best) => onSave({ ...song, best })} />
+        <Game song={song} yt={yt} onSave={onSave} />
       ) : (
         <Setup
           id={id}

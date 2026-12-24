@@ -64,6 +64,7 @@ export function Setup({ id, wanted, song, yt, onSave }: Props) {
       lines,
       offset,
       best: song?.best ?? 0,
+      plain: song?.plain,
     });
 
   // Paroles et vidéo de même durée : déjà calées, on passe directement au jeu.

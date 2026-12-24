@@ -31,6 +31,7 @@ for (const [name, artist, date, category] of rows) {
   const title = name.replace(/\s*\([^)]*\)$/, "") || name;
   // Passages par liste : [depuis toujours, depuis 2 ans]. « Classique » : toutes les autres manches.
   const song = songs.get(key) ?? { title, artist, classic: [0, 0], same: [0, 0], ...videoOf(title, artist) };
+  if (name !== title) song.page = name;
   const count = category === "Même chanson" ? song.same : song.classic;
   count[0]++;
   if (date > since) count[1]++;

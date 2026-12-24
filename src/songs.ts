@@ -8,6 +8,10 @@ export type Song = {
   /** Secondes à ajouter aux paroles pour coller à la vidéo. */
   offset: number;
   best: number;
+  /** Page du wiki dont vient le texte, null s'il n'y en a pas d'exploitable ; absent tant qu'on n'a pas cherché. */
+  wiki?: string | null;
+  /** Jouer avec les paroles synchronisées plutôt que celles de l'émission. */
+  plain?: boolean;
 };
 
 const KEY = "chansons";

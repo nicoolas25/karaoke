@@ -1,4 +1,5 @@
 :root {
+  --diff: #ff9d2e;
   color-scheme: dark;
   --night: #04124f;
   --cyan: #35c8ff;
@@ -176,3 +177,6 @@ summary { min-height: 44px; align-content: center; cursor: pointer; }
 .offset button { padding-inline: 0; font-size: 28px; }
 .offset small { grid-column: span 2; }
 .offset small:last-child { text-align: right; }
+.tabs { margin: 0; padding: 0; border: 0; }
+.tabs legend { padding: 0 0 6px; margin: auto; }
+mark { background: none; color: inherit; text-decoration: underline 3px var(--diff); text-underline-offset: 4px; }

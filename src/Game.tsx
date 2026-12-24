@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
 import { check, MOMENTS, pickGap, POINTS_PER_WORD, type Gap, type Moment, type Passage } from "./game";
 import { toWords, type Line } from "./text";
 import { analyse } from "./structure";
 import type { Song } from "./songs";
+import { wikiUrl } from "./wiki";
 import type { useYouTube } from "./youtube";
 
-type Props = { song: Song; yt: ReturnType<typeof useYouTube>; onScore: (points: number) => void };
+type Props = { song: Song; yt: ReturnType<typeof useYouTube>; onSave: (song: Song) => void };
 type Phase = "choose" | "sing" | "guess" | "result";
 
 /** La pause YouTube n'est pas instantanée : on coupe un peu avant. */
@@ -14,7 +15,11 @@ const SHORT_INTRO = 30;
 
 const PASSAGES: Record<Passage, string> = { tous: "Tous", refrain: "Refrain", couplet: "Couplet", piege: "Piège" };
 
-export function Game({ song, yt, onScore }: Props) {
+export function Game({ song: saved, yt, onSave }: Props) {
+  // Au choix : le texte de l'émission ou celui des paroles synchronisées.
+  const song: Song = saved.plain
+    ? { ...saved, lines: saved.lines.map(({ t, text, lrc }) => ({ t, text: lrc ?? text })) }
+    : saved;
   const [phase, setPhase] = useState<Phase>("choose");
   const [size, setSize] = useState(5);
   const [moment, setMoment] = useState<Moment>("Au hasard");
@@ -96,6 +101,23 @@ export function Game({ song, yt, onScore }: Props) {
         </fieldset>
         <Structure lines={lines} />
         {passage === "piege" && <p>Un refrain dont les mots changent.</p>}
+        {saved.wiki && (
+          <fieldset className="tabs">
+            <legend>Quelles paroles ?</legend>
+            <button aria-pressed={!saved.plain} onClick={() => onSave({ ...saved, plain: false })}>
+              Celles de l'émission
+            </button>
+            <button aria-pressed={!!saved.plain} onClick={() => onSave({ ...saved, plain: true })}>
+              Celles du disque
+            </button>
+          </fieldset>
+        )}
+        {saved.wiki && !saved.plain && (
+          <small>
+            Texte du <a href={wikiUrl(saved.wiki)}>wiki de l'émission</a>. Les mots <mark>soulignés</mark> diffèrent du
+            disque.
+          </small>
+        )}
         <label className="check">
           <input type="checkbox" checked={short} onChange={(e) => setShort(e.target.checked)} />
           Démarrer {SHORT_INTRO} s avant la coupure
@@ -119,6 +141,8 @@ export function Game({ song, yt, onScore }: Props) {
   if (phase === "guess" || phase === "result") {
     const done = phase === "result";
     const listening = done && yt.playing;
+    const hidden = lines.slice(gap.line, gap.line + gap.spans);
+    const onRecord = hidden.some((l) => l.lrc) && hidden.map((l) => l.lrc ?? l.text).join(" ");
     return (
       <section className="lyrics">
         {done && won && <Confetti />}
@@ -126,7 +150,11 @@ export function Game({ song, yt, onScore }: Props) {
           <Karaoke song={song} time={time} />
         ) : (
           <div className="bars" ref={bars}>
-            <p className="bar">{lines.slice(0, gap.line).findLast((l) => l.text)?.text}</p>
+            <p className="bar">
+              <span>
+                <Words line={lines.slice(0, gap.line).findLast((l) => l.text)} />
+              </span>
+            </p>
             <label htmlFor="answer" className="bar sung" aria-label={`${gap.words.length} mots à trouver`}>
               {gap.words.map((w, i) => (
                 <span key={i} className={`word ${done ? (marks[i] ? "good" : "bad") : ""}`}>
@@ -139,6 +167,7 @@ export function Game({ song, yt, onScore }: Props) {
         {done ? (
           <>
             <h2 role="status">{won ? `Bravo, ${gain} points !` : "Ce n'étaient pas les bonnes paroles."}</h2>
+            {onRecord && <p>Sur le disque : {onRecord}</p>}
             {!won && typed.length > 0 && <p>Votre réponse : {answer}</p>}
             <div className="row">
               <button onClick={() => playFrom(lines[gap.line].t - 4)}>Écouter la suite</button>
@@ -160,7 +189,7 @@ export function Game({ song, yt, onScore }: Props) {
             onSubmit={(e) => {
               e.preventDefault();
               setPhase("result");
-              if (won && gain > song.best) onScore(gain);
+              if (won && gain > saved.best) onSave({ ...saved, best: gain });
             }}
           >
             <input
@@ -217,6 +246,15 @@ const Confetti = () => (
   </div>
 );
 
+/** Une ligne, les mots qui diffèrent du disque soulignés. */
+const Words = ({ line }: { line?: Line }) =>
+  line?.text.split(/\s+/).map((w, i) => (
+    <Fragment key={i}>
+      {i > 0 && " "}
+      {line.diff?.includes(i) ? <mark>{w}</mark> : w}
+    </Fragment>
+  ));
+
 /** Ligne en cours qui se remplit, et ligne suivante. Rien n'est montré à partir de `hideFrom`. */
 function Karaoke({ song, time, hideFrom = Infinity }: { song: Song; time: number; hideFrom?: number }) {
   const { lines } = song;
@@ -231,9 +269,13 @@ function Karaoke({ song, time, hideFrom = Infinity }: { song: Song; time: number
   return (
     <div className="bars">
       <p className="bar now" style={{ "--p": `${progress * 100}%` } as CSSProperties}>
-        <span>{line?.text || "♪"}</span>
+        <span>{line?.text ? <Words line={line} /> : "♪"}</span>
       </p>
-      <p className="bar next">{next?.text}</p>
+      <p className="bar next">
+        <span>
+          <Words line={next} />
+        </span>
+      </p>
     </div>
   );
 }
