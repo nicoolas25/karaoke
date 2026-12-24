@@ -1,0 +1,106 @@
+:root {
+  color-scheme: dark;
+  --ink: #fff;
+  --soft: #d9c9ff;
+  --band: #1a0540;
+  --hot: #ff3d9a;
+  --sun: #ffd83d;
+  --good: #35d07f;
+  --bad: #ff5c5c;
+  font: 17px/1.45 system-ui, sans-serif;
+}
+* { box-sizing: border-box; min-width: 0; }
+body {
+  margin: 0;
+  min-height: 100dvh;
+  color: var(--ink);
+  /* Projecteurs de plateau */
+  background:
+    conic-gradient(from 160deg at 15% -10%, transparent 0 8deg, #ff3d9a55 14deg, transparent 22deg),
+    conic-gradient(from 172deg at 85% -10%, transparent 0 10deg, #4aa8ff66 16deg, transparent 24deg),
+    radial-gradient(120% 60% at 50% 110%, #d0208a, transparent),
+    linear-gradient(#2a0a5e, #5a18b8);
+  background-attachment: fixed;
+}
+main { max-width: 760px; margin: auto; padding: 16px; display: grid; gap: 16px; }
+h1 { font-size: clamp(30px, 8vw, 48px); line-height: 1.05; margin: 0; text-wrap: balance; }
+h2 { font-size: 22px; margin: 0; }
+p { margin: 0; }
+a { color: var(--sun); }
+.home { padding-top: 48px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+form.row, .add .row { flex-wrap: nowrap; }
+
+button, input, select, textarea {
+  font: inherit;
+  color: inherit;
+  min-height: 46px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  border: 1px solid #ffffff40;
+  background: #ffffff1f;
+}
+input, select, textarea { width: 100%; background: var(--band); }
+button { cursor: pointer; flex: none; }
+button:disabled { opacity: 0.45; cursor: default; }
+.main { background: var(--sun); color: #2a0a5e; border-color: transparent; font-weight: 700; }
+.quiet { background: none; border-color: transparent; padding-inline: 8px; }
+:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+.error { color: #ffc2c2; }
+
+.add, .setup, .choose { display: grid; gap: 12px; }
+.add label { font-weight: 700; }
+.songs, .sync, .boxes { list-style: none; margin: 0; padding: 0; }
+.songs { display: grid; gap: 8px; }
+.songs li { display: flex; gap: 4px; }
+.song { flex: 1; display: grid; grid-template-columns: 1fr auto; text-align: left; }
+.song span { color: var(--soft); grid-row: 2; }
+.song b { grid-area: 1 / 2 / 3; align-self: center; color: var(--sun); }
+
+/* YouTube demande un lecteur visible d'au moins 200 x 200 px. */
+.player { width: min(100%, 420px); height: 236px; margin: auto; border-radius: 16px; overflow: hidden; background: #000; }
+.player iframe { display: block; width: 100%; height: 100%; border: 0; }
+
+.sync { display: grid; gap: 6px; }
+.sync button { width: 100%; text-align: left; }
+.sync .now { background: var(--hot); }
+.sync button:disabled { opacity: 0.7; }
+
+.choose { text-align: center; }
+.size { display: grid; }
+.size strong { font-size: 40px; line-height: 1.2; color: var(--sun); }
+.size input { padding: 0; accent-color: var(--sun); background: none; border: 0; }
+.moments { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 0; padding: 0; border: 0; }
+.moments legend { padding: 0 0 8px; margin: auto; }
+.moments [aria-pressed="true"] { background: var(--hot); border-color: #fff; font-weight: 700; }
+.check { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; }
+.check input { width: 22px; min-height: 22px; accent-color: var(--sun); }
+
+.lyrics { display: grid; gap: 16px; text-align: center; }
+.karaoke, .boxes { margin-inline: calc(50% - 50vw); padding: 24px 16px; background: var(--band); border-block: 3px solid var(--hot); }
+.line { font-size: clamp(22px, 6vw, 34px); font-weight: 700; line-height: 1.25; text-wrap: balance; }
+.line.now span {
+  background: linear-gradient(90deg, var(--sun) var(--p), #fff var(--p));
+  background-clip: text;
+  color: transparent;
+}
+.line.next, .line.past { font-size: clamp(18px, 4.6vw, 24px); color: var(--soft); font-weight: 500; }
+.boxes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.boxes li {
+  min-width: 72px;
+  min-height: 48px;
+  padding: 6px 12px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: #4aa8ff40;
+  border: 2px solid #7cc4ff;
+  font-size: 21px;
+  font-weight: 700;
+}
+.boxes .filled { background: #fff; color: #2a0a5e; }
+.boxes .good { background: var(--good); border-color: var(--good); color: #06301a; }
+.boxes .bad { background: var(--bad); border-color: var(--bad); color: #360000; }
+.lyrics form { display: grid; gap: 10px; }
+.lyrics form input { font-size: 20px; text-align: center; }
+.lyrics .row { justify-content: center; }
