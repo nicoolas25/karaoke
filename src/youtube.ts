@@ -75,6 +75,7 @@ export function useYouTube(id: string) {
 
   useEffect(() => {
     let alive = true;
+    let created: Player | undefined;
     const el = document.createElement("div");
     // La durée n'est souvent connue qu'une fois la lecture lancée.
     const readInfo = () => {
@@ -85,12 +86,14 @@ export function useYouTube(id: string) {
     loadApi()
       .then((YT) => {
         if (!alive) return;
-        player.current = new YT.Player(el, {
+        created = new YT.Player(el, {
           videoId: id,
           playerVars: { playsinline: 1, rel: 0, cc_load_policy: 0, origin: location.origin },
           events: {
             onReady: () => {
               if (!alive) return;
+              // Avant onReady, le lecteur n'a pas encore ses méthodes.
+              player.current = created!;
               readInfo();
               setReady(true);
             },
@@ -107,7 +110,7 @@ export function useYouTube(id: string) {
       .catch((e) => alive && setError(e.message));
     return () => {
       alive = false;
-      player.current?.destroy();
+      created?.destroy?.();
       player.current = null;
       host.current?.replaceChildren();
     };
