@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { FindVideo } from "./FindVideo";
 import { Game } from "./Game";
 import { Catalogue } from "./Catalogue";
 import type { Wanted } from "./lyrics";
@@ -12,6 +13,7 @@ export function App() {
 
   const [browsing, setBrowsing] = useState(false);
   const [wanted, setWanted] = useState<Wanted>();
+  const [replacing, setReplacing] = useState(false);
 
   const open = (id: string, song?: Wanted) => {
     setWanted(song);
@@ -21,8 +23,27 @@ export function App() {
     setSongs(next);
     saveSongs(next);
   };
-  const save = (song: Song) => update([song, ...songs.filter((s) => s.videoId !== song.videoId)]);
+  // Une chanson dont on change la vidéo remplace l'ancienne et garde son record.
+  const save = (song: Song) => {
+    const same = (s: Song) => s.videoId === song.videoId || (s.title === song.title && s.artist === song.artist);
+    const best = Math.max(song.best, ...songs.filter(same).map((s) => s.best));
+    update([{ ...song, best }, ...songs.filter((s) => !same(s))]);
+  };
 
+  if (current && replacing) {
+    const song = songs.find((s) => s.videoId === current) ?? wanted ?? { title: "", artist: "" };
+    return (
+      <FindVideo
+        song={song}
+        onBack={() => setReplacing(false)}
+        onFound={(id) => {
+          setReplacing(false);
+          if (id === current) return;
+          open(id, song.title ? { title: song.title, artist: song.artist } : undefined);
+        }}
+      />
+    );
+  }
   if (current)
     return (
       <SongScreen
@@ -31,6 +52,7 @@ export function App() {
         wanted={wanted}
         song={songs.find((s) => s.videoId === current)}
         onSave={save}
+        onReplace={() => setReplacing(true)}
         onBack={() => setCurrent(null)}
       />
     );
@@ -101,9 +123,16 @@ function AddSong({ onAdd }: { onAdd: (id: string) => void }) {
   );
 }
 
-type ScreenProps = { id: string; wanted?: Wanted; song?: Song; onSave: (s: Song) => void; onBack: () => void };
+type ScreenProps = {
+  id: string;
+  wanted?: Wanted;
+  song?: Song;
+  onSave: (s: Song) => void;
+  onReplace: () => void;
+  onBack: () => void;
+};
 
-function SongScreen({ id, wanted, song, onSave, onBack }: ScreenProps) {
+function SongScreen({ id, wanted, song, onSave, onReplace, onBack }: ScreenProps) {
   const yt = useYouTube(id);
   const [editing, setEditing] = useState(!song);
   return (
@@ -114,9 +143,12 @@ function SongScreen({ id, wanted, song, onSave, onBack }: ScreenProps) {
         </button>
         {song && !editing && (
           <button className="quiet" onClick={() => setEditing(true)}>
-            Caler les paroles
+            Caler
           </button>
         )}
+        <button className="quiet" onClick={onReplace}>
+          Autre vidéo
+        </button>
       </nav>
       <div className="player" ref={yt.host} />
       {yt.error && <p className="error">{yt.error}</p>}

@@ -167,3 +167,4 @@ a.main { color: var(--night); }
 .main { text-shadow: none; }
 .owned { border-color: var(--sung); }
 summary { min-height: 44px; align-content: center; cursor: pointer; }
+.todo { border-style: dashed; box-shadow: none; }

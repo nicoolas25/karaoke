@@ -14,7 +14,8 @@ export function Setup({ id, wanted, song, yt, onSave }: Props) {
   const [pasted, setPasted] = useState("");
   const [status, setStatus] = useState(song ? "" : "Recherche des paroles…");
   const [offset, setOffset] = useState(song?.offset ?? 0);
-  const { title, author, duration } = yt.info;
+  const { title, author } = yt.info;
+  const duration = wanted?.duration ?? yt.info.duration;
 
   const show = (tracks: Track[]) => {
     setFound(tracks);
@@ -44,6 +45,22 @@ export function Setup({ id, wanted, song, yt, onSave }: Props) {
   const lines = pastedLines.length ? pastedLines : track ? parseLrc(track.syncedLyrics!) : (song?.lines ?? []);
   const sung = lines.filter((l) => l.text);
   const time = yt.time - offset;
+  const save = () =>
+    onSave({
+      videoId: id,
+      title: wanted?.title ?? track?.trackName ?? song?.title ?? (query || cleanTitle(title)),
+      artist: wanted?.artist ?? track?.artistName ?? song?.artist ?? author,
+      lines,
+      offset,
+      best: song?.best ?? 0,
+    });
+
+  // Paroles et vidéo de même durée : déjà calées, on passe directement au jeu.
+  const aligned = !song && wanted?.duration && track?.duration && Math.abs(track.duration - wanted.duration) <= 4;
+  useEffect(() => {
+    if (aligned) save();
+  }, [aligned]);
+
   // Fenêtre de lignes autour de l'instant courant.
   const at = Math.max(
     0,
@@ -107,19 +124,7 @@ export function Setup({ id, wanted, song, yt, onSave }: Props) {
             </output>
             <button onClick={() => setOffset(offset + 0.25)}>Plus tard</button>
           </div>
-          <button
-            className="main"
-            onClick={() =>
-              onSave({
-                videoId: id,
-                title: wanted?.title ?? track?.trackName ?? song?.title ?? (query || cleanTitle(title)),
-                artist: wanted?.artist ?? track?.artistName ?? song?.artist ?? author,
-                lines,
-                offset,
-                best: song?.best ?? 0,
-              })
-            }
-          >
+          <button className="main" onClick={save}>
             C'est calé, jouer
           </button>
         </>
