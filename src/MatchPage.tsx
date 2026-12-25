@@ -32,6 +32,10 @@ type Props = {
   onMatch: (match: Match | null) => void;
   onResults: (results: Result[]) => void;
   onSing: (match: Match) => void;
+  /** Thème touché, dont on montre les deux chansons. */
+  open?: number;
+  onOpen: (cell: number) => void;
+  onBack: () => void;
 };
 
 const and = new Intl.ListFormat("fr", { type: "conjunction" });
@@ -211,9 +215,8 @@ function Lobby({ results, entries, onMatch, onResults }: Props) {
   );
 }
 
-function Running({ match, results, entries, songs, onMatch, onResults, onSing }: Props & { match: Match }) {
-  /** Thème touché, dont on montre les deux chansons. */
-  const [open, setOpen] = useState<number>();
+function Running(props: Props & { match: Match }) {
+  const { match, results, entries, songs, onMatch, onResults, onSing, open, onOpen, onBack } = props;
   const syncOfSong = (song: string) =>
     syncOf(
       entries.find((e) => keyOf(e) === song),
@@ -250,7 +253,7 @@ function Running({ match, results, entries, songs, onMatch, onResults, onSing }:
           <h2>{name}, choisissez un thème</h2>
           <div className="board">
             {board.map((cell, i) => (
-              <button key={cell.theme} className="theme" disabled={cell.taken} onClick={() => setOpen(i)}>
+              <button key={cell.theme} className="theme" disabled={cell.taken} onClick={() => onOpen(i)}>
                 {cell.theme}
                 <small>{wordsOf(cell.points)}</small>
                 <b aria-label={`${cell.points} points`}>{cell.points}</b>
@@ -271,12 +274,10 @@ function Running({ match, results, entries, songs, onMatch, onResults, onSing }:
               key={song}
               song={song}
               sync={syncOfSong(song)}
-              onClick={() => {
-                setOpen(undefined);
-                onSing(chooseSong(match, open, song));
-              }}
+              onClick={() => onSing(chooseSong(match, open, song))}
             />
           ))}
+          <button onClick={onBack}>← Choisir un autre thème</button>
         </>
       )}
 

@@ -22,6 +22,7 @@ import { tabOf, Tabs, type Tab } from "./Tabs";
 import { loadRules, saveRules, type Rules } from "./rules";
 import { RulesPage } from "./RulesPage";
 import { Setup } from "./Setup";
+import { loadLast, saveLast } from "./last";
 import { Synced } from "./Synced";
 import { syncOf, keyOf, loadSongs, saveSongs, type Song } from "./songs";
 import { useNav } from "./nav";
@@ -73,7 +74,7 @@ export function App() {
   }, [page, songs]);
 
   const open = (id: string, wanted?: Wanted) =>
-    go({ view: "song", id, wanted, origin: page.depth, settings: SETTINGS });
+    go({ view: "song", id, wanted, origin: page.depth, settings: loadLast() });
   const drawSong = (from: Wanted[]) => {
     const song = draw(from, (s) => `${s.title}|${s.artist}`);
     setPool(from);
@@ -82,7 +83,7 @@ export function App() {
       id: song.video!,
       wanted: song,
       drawn: true,
-      settings: page.view === "song" ? page.settings : SETTINGS,
+      settings: page.view === "song" ? page.settings : loadLast(),
       origin: page.view === "song" ? page.origin : page.depth,
     });
   };
@@ -136,7 +137,7 @@ export function App() {
   const nextItem = page.view === "song" && page.aim ? today.due.find((i) => i.aim.hash !== page.aim?.hash) : undefined;
 
   const onTab = (tab: Tab) => {
-    if (tab === page.view) return scrollTo(0, 0);
+    if (tab === page.view && !(page.view === "match" && page.cell !== undefined)) return scrollTo(0, 0);
     go(tab === "list" ? { view: "list", filters: filters ?? FILTERS } : { view: tab });
   };
   const tab = tabOf(page);
@@ -149,10 +150,14 @@ export function App() {
       songs={songs}
       onMatch={changeMatch}
       onResults={changeResults}
+      open={page.view === "match" ? page.cell : undefined}
+      onOpen={(cell) => go({ view: "match", cell })}
+      onBack={back}
       onSing={(next) => {
         changeMatch(next);
         setRound(round + 1);
-        go({ view: "match", singing: true });
+        // La chanson prend la place du thème choisi : on revient ensuite au tableau.
+        (page.view === "match" && page.cell !== undefined ? replace : go)({ view: "match", singing: true });
       }}
     />
   );
@@ -186,7 +191,7 @@ export function App() {
           onGo={(view) => go({ view })}
           onList={() => go({ view: "list", filters: filters ?? FILTERS })}
           onOpen={open}
-          onRemove={(s) => update(songs.filter((x) => x !== s))}
+          onSongs={update}
         />
       )}
       {page.view === "find" && (
@@ -196,7 +201,7 @@ export function App() {
           onBack={back}
           onFound={(id) => {
             if (page.from) backWith(page.from, id);
-            else replace({ view: "song", id, wanted: page.song, origin: page.depth - 1, settings: SETTINGS });
+            else replace({ view: "song", id, wanted: page.song, origin: page.depth - 1, settings: loadLast() });
           }}
         />
       )}
@@ -283,7 +288,11 @@ export function App() {
           settings={page.settings}
           rules={rules}
           onRules={() => go({ view: "rules", id: page.id })}
-          onSettings={(settings) => tweak({ ...page, settings })}
+          onSettings={(settings) => {
+            tweak({ ...page, settings });
+            // Une révision impose ses propres choix : ils ne valent que pour elle.
+            if (!page.aim) saveLast(settings);
+          }}
           // Depuis le jeu, « Caler » prend sa place : on revient ensuite aux réglages.
           onStep={(step) => (page.step ? replace : go)({ ...page, step })}
           onSave={save}
@@ -317,10 +326,11 @@ type HomeProps = {
   demo: boolean;
   onDemo: (on: boolean) => void;
   onOpen: (id: string, song?: Wanted) => void;
-  onRemove: (s: Song) => void;
+  onSongs: (songs: Song[]) => void;
 };
 
-function Home({ songs, entries, due, unsaved, running, demo, onDemo, onList, onGo, onOpen, onRemove }: HomeProps) {
+function Home({ songs, entries, due, unsaved, running, demo, onDemo, onList, onGo, onOpen, onSongs }: HomeProps) {
+  const [removed, setRemoved] = useState<{ song: Song; at: number }>();
   const openSong = (s: Song) => onOpen(s.videoId, { title: s.title, artist: s.artist });
   return (
     <main className="home">
@@ -339,6 +349,19 @@ function Home({ songs, entries, due, unsaved, running, demo, onDemo, onList, onG
         </p>
       )}
       <AddSong onAdd={onOpen} />
+      {removed && (
+        <p className="warning undo" role="status">
+          <span>« {removed.song.title} » est retirée, avec son calage.</span>
+          <button
+            onClick={() => {
+              onSongs([...songs.slice(0, removed.at), removed.song, ...songs.slice(removed.at)]);
+              setRemoved(undefined);
+            }}
+          >
+            Annuler
+          </button>
+        </p>
+      )}
       {songs.length > 0 && (
         <>
           <div className="row">
@@ -359,7 +382,11 @@ function Home({ songs, entries, due, unsaved, running, demo, onDemo, onList, onG
                   />
                   {s.best > 0 && <b aria-label={`Record : ${s.best} points`}>{s.best}</b>}
                 </button>
-                <button className="quiet" aria-label={`Retirer ${s.title}`} onClick={() => onRemove(s)}>
+                <button className="quiet" aria-label={`Retirer ${s.title}`} onClick={() => {
+                    setRemoved({ song: s, at: songs.indexOf(s) });
+                    onSongs(songs.filter((x) => x !== s));
+                  }}
+                >
                   ✕
                 </button>
               </li>

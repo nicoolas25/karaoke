@@ -1,4 +1,4 @@
-/** Règles du choix des passages. Tout se modifie dans la page « Règles de coupure ». */
+/** Règles du choix des passages. Tout se modifie dans la page « Choix des passages ». */
 export type Rules = {
   askedShare: number;
   askedMargin: number;

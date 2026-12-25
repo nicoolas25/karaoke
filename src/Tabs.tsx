@@ -12,7 +12,7 @@ const TABS: [Tab, string, ReactNode][] = [
   ],
   ["match", "Match", <path key="i" d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H4c0 4 1 5 3 5m10-5h3c0 4-1 5-3 5m-5 4v5m-4 0h8" />],
   ["stats", "Progrès", <path key="i" d="M5 20v-7m7 7V4m7 16V9" />],
-  ["more", "Plus", <path key="i" d="M4 7h16M4 12h16M4 17h16" />],
+  ["more", "Réglages", <path key="i" d="M4 7h16M4 12h16M4 17h16" />],
 ];
 
 /** Onglet auquel appartient un écran ; aucun pendant une chanson, qui garde toute la place. */

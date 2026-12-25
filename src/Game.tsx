@@ -66,7 +66,7 @@ export function Game({
   const song: Song = saved.plain
     ? { ...saved, lines: saved.lines.map(({ t, text, lrc }) => ({ t, text: lrc ?? text })) }
     : saved;
-  const { size, moment, passage, short } = settings;
+  const { size, moment, short } = settings;
   const set = (change: Partial<Settings>) => onSettings({ ...settings, ...change });
   const [gap, setGap] = useState<Gap | null>(null);
   // Chaque tirage relance la chanson, même sur le même passage.
@@ -74,6 +74,9 @@ export function Game({
   const played = useRef(new Set<number>());
 
   const { lines, offset, asked } = song;
+  // Un passage gardé de la chanson précédente peut manquer dans celle-ci.
+  const inPassage = (p: Passage) => candidates(lines, size, "Au hasard", p, { asked, rules }).length > 0;
+  const passage = settings.passage !== "tous" && !inPassage(settings.passage) ? "tous" : settings.passage;
 
   const start = () => {
     let next = aim && reviewGap(lines, aim);
@@ -134,7 +137,7 @@ export function Game({
             <button
               key={p}
               aria-pressed={p === passage}
-              disabled={p !== passage && !candidates(lines, size, "Au hasard", p, { asked, rules }).length}
+              disabled={p !== passage && !inPassage(p)}
               onClick={() => set({ passage: p })}
             >
               {PASSAGES[p]}
@@ -142,7 +145,7 @@ export function Game({
           ))}
         </fieldset>
         <Structure lines={lines} places={places} moment={moment} />
-        <button onClick={onRules}>Comment est-ce choisi ?</button>
+        <button onClick={onRules}>Régler le choix des passages</button>
         {saved.wiki && (
           <fieldset className="tabs">
             <legend>Quelles paroles ?</legend>

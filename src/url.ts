@@ -51,8 +51,8 @@ export type Target =
   | { view: "backup" }
   | { view: "more" }
   | { view: "display" }
-  /** Match à plusieurs : le tableau, ou la chanson en cours. */
-  | { view: "match"; singing?: boolean }
+  /** Match à plusieurs : le tableau, les chansons du thème `cell`, ou la chanson en cours. */
+  | { view: "match"; singing?: boolean; cell?: number }
   | SongPage;
 export type SongPage = {
   view: "song";

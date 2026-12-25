@@ -54,7 +54,7 @@ export function TvButtons({ tv }: { tv: Tv }) {
       </button>
       {tv.on && !open && (
         <button className="quiet" onClick={() => setOpen(true)}>
-          Affichage
+          Disposition
         </button>
       )}
       {tv.on && open && (

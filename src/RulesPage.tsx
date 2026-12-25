@@ -25,7 +25,7 @@ export function RulesPage({ rules, onRules, songs, id, onBack }: Props) {
           ← Retour
         </button>
       </nav>
-      <h2>Règles de coupure</h2>
+      <h2>Choix des passages</h2>
       <p>Une coupure est tirée au sort parmi tous les endroits que vos règles autorisent. En ce moment :</p>
       <ul>
         {summary(rules).map((s) => (

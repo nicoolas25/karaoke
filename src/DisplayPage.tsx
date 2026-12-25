@@ -14,7 +14,7 @@ export function DisplayPage({ tv, onBack }: { tv: Tv; onBack: () => void }) {
           ← Retour
         </button>
       </nav>
-      <h2>Plein écran</h2>
+      <h2>Disposition en plein écran</h2>
       <div className="display">
         <DisplayChoices display={display} onDisplay={setDisplay} />
       </div>
@@ -35,7 +35,7 @@ export function DisplayPage({ tv, onBack }: { tv: Tv; onBack: () => void }) {
       )}
       {isSet(display) && <button onClick={() => setDisplay(DISPLAY)}>Revenir au réglage d'origine</button>}
       <small>
-        Pendant une chanson, ces réglages sont dans « Affichage ». En plein écran, les flèches de la télécommande ou du
+        Pendant une chanson, ces réglages sont dans « Disposition ». En plein écran, les flèches de la télécommande ou du
         clavier passent d'un bouton à l'autre, et les touches + et − changent la taille des paroles.
       </small>
     </main>
