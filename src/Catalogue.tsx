@@ -21,7 +21,6 @@ type Props = {
 const PAGE = 50;
 const LISTS = { classic: "Classique", same: "Même chanson", mine: "Mes chansons" } as const;
 const LEVEL_NAMES = { ...LEVELS, inconnue: "Non mesurée" };
-const PERIODS = ["Depuis toujours", "Depuis 2 ans"];
 
 /** Du plus petit au plus grand. */
 const ORDERS: Record<Sort, (stats: Stats) => number> = {
@@ -62,11 +61,12 @@ export function Catalogue({ songs, onSongs, filters, onFilter, onPick, onFind, o
   };
 
   const listed = (data?.songs ?? []).filter(
-    (e) => e[list][period] > 0 && normalize(e.title + e.artist).includes(normalize(query)),
+    (e) => e[list][0] > 0 && normalize(e.title + e.artist).includes(normalize(query)),
   );
   const matches = (change: Partial<Filters>) => {
-    const { decade, type, level: wanted } = { ...filters, ...change };
+    const { period, decade, type, level: wanted } = { ...filters, ...change };
     return (e: Entry) =>
+      e[list][period] > 0 &&
       (!decade || e.decade === decade) &&
       (!type || (type === "autres" ? !e.types : !!e.types?.includes(type))) &&
       (!wanted || (e.stats ? level(e.stats) : "inconnue") === wanted);
@@ -81,6 +81,7 @@ export function Catalogue({ songs, onSongs, filters, onFilter, onPick, onFind, o
 
   const playable = ready(found, songs);
   const chosen = [
+    period && "depuis 2 ans",
     decade && `années ${decade}`,
     type && TYPES[type],
     filters.level && LEVEL_NAMES[filters.level],
@@ -115,16 +116,16 @@ export function Catalogue({ songs, onSongs, filters, onFilter, onPick, onFind, o
         />
       ) : (
         <>
-          <div className="moments">
-            {([1, 0] as const).map((p) => (
-              <button key={p} aria-pressed={p === period} onClick={() => filter({ period: p })}>
-                {PERIODS[p]}
-              </button>
-            ))}
-          </div>
           <details>
             <summary>Filtres et ordre{chosen.length > 0 && ` : ${chosen.join(", ")}`}</summary>
             <div className="tabs">
+              <Select
+                label="Passages dans l'émission"
+                all="Depuis toujours"
+                value={period || undefined}
+                options={[[1, `Depuis 2 ans${count({ period: 1 })}`]]}
+                onChange={(value) => filter({ period: value ? 1 : 0 })}
+              />
               <Select
                 label="Décennie"
                 all="Toutes décennies"

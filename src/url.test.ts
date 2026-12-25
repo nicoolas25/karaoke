@@ -6,7 +6,7 @@ const pages: Target[] = [
   { view: "list", filters: FILTERS },
   {
     view: "list",
-    filters: { list: "same", period: 0, query: "été 80", decade: 1980, type: "rap", level: "facile", sort: "rapides" },
+    filters: { list: "same", period: 1, query: "été 80", decade: 1980, type: "rap", level: "facile", sort: "rapides" },
   },
   { view: "find", song },
   { view: "rules", topic: "coupure", id: "abcdefghij-" },

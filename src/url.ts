@@ -71,7 +71,7 @@ export type SongPage = {
 };
 
 export const DECADES = [2020, 2010, 2000, 1990, 1980, 1970, 1960, 1950, 1940, 1930];
-export const FILTERS: Filters = { list: "classic", period: 1, query: "" };
+export const FILTERS: Filters = { list: "classic", period: 0, query: "" };
 export const SETTINGS: Settings = { size: 5, moment: "Au hasard", passage: "tous", short: false };
 
 const LISTS = { classic: "classique", same: "meme-chanson", mine: "mes-chansons" };
@@ -108,7 +108,7 @@ export function toUrl(page: Target): string {
     const { list, period, query: search, decade, type, level, sort } = page.filters;
     put({
       liste: LISTS[list],
-      periode: !period && "toujours",
+      periode: period && "2ans",
       recherche: search,
       decennie: decade,
       type,
@@ -177,7 +177,7 @@ export function fromUrl(search: string): Target {
       view: "list",
       filters: {
         list,
-        period: get("periode") === "toujours" ? 0 : 1,
+        period: get("periode") === "2ans" ? 1 : 0,
         query: get("recherche"),
         decade: DECADES.find((d) => String(d) === get("decennie")),
         type: keyIn(TYPES, get("type")),

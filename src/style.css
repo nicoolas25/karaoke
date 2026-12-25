@@ -445,3 +445,4 @@ details > .tabs, details > .add { margin-top: 6px; }
 .state dt { opacity: 0.8; }
 .state dd { margin: 0; text-align: right; }
 .state small { display: block; }
+.tabs select:last-child:nth-child(odd) { grid-column: 1 / -1; }
