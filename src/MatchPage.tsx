@@ -57,6 +57,8 @@ function Lobby({ results, entries, onMatch, onResults }: Props) {
   const [songsEach, setSongsEach] = useState(2);
   const [famous, setFamous] = useState(true);
   const [final, setFinal] = useState(true);
+  /** Rang du joueur dont les tours comptent dans les progrès. */
+  const [me, setMe] = useState<number>();
   const [themes, setThemes] = useState<Themes>();
   const [error, setError] = useState("");
   useEffect(() => {
@@ -77,7 +79,8 @@ function Lobby({ results, entries, onMatch, onResults }: Props) {
           e.preventDefault();
           const recent = results.slice(-5).flatMap((r) => [...r.turns.map((t) => t.song), r.same]);
           const order = startOrder(players, results);
-          onMatch(newMatch(entries, { players: order, songsEach, known: famous, final, themes: themes! }, recent));
+          const next = newMatch(entries, { players: order, songsEach, known: famous, final, themes: themes! }, recent);
+          onMatch(me === undefined ? next : { ...next, me: order.indexOf(players[me]) });
         }}
       >
         <datalist id="players">
@@ -101,7 +104,10 @@ function Lobby({ results, entries, onMatch, onResults }: Props) {
                 type="button"
                 className="quiet"
                 aria-label={`Retirer ${players[i]}`}
-                onClick={() => setNames(names.filter((_, k) => k !== i))}
+                onClick={() => {
+                  setNames(names.filter((_, k) => k !== i));
+                  setMe(undefined);
+                }}
               >
                 ✕
               </button>
@@ -128,6 +134,17 @@ function Lobby({ results, entries, onMatch, onResults }: Props) {
         <label className="check">
           <input type="checkbox" checked={final} onChange={(e) => setFinal(e.target.checked)} />
           Finale pour le vainqueur
+        </label>
+        <label>
+          Compter dans mes progrès
+          <select value={me ?? ""} onChange={(e) => setMe(e.target.value === "" ? undefined : Number(e.target.value))}>
+            <option value="">Personne</option>
+            {players.map((p, i) => (
+              <option key={i} value={i}>
+                Les tours de {p}
+              </option>
+            ))}
+          </select>
         </label>
         {twice && <p className="error">Deux joueurs ont le même nom.</p>}
         {error && <p className="error">{error}</p>}

@@ -1,5 +1,5 @@
 import { isSet, readDisplay, type Display } from "./display";
-import { mergePlays, readPlays, type Play } from "./history";
+import { mergePlays, oldRecord, readPlays, record, type Play } from "./history";
 import { mergeResults, readResults, type Result } from "./match";
 import { changed, readRules, type Rules } from "./rules";
 import { keyOf, lighten, printOf, samePrint, type Print, type Song } from "./songs";
@@ -73,24 +73,26 @@ export function fromFile(text: string): Saved & { date: string } {
   };
 }
 
-/** Une chanson présente des deux côtés garde le calage le plus récent et le meilleur score. */
+/** Une chanson présente des deux côtés garde le calage le plus récent. */
 function mergeSong(own: Song, other: Song): Song {
-  const best = Math.max(own.best, other.best);
-  if ((other.saved ?? 0) <= (own.saved ?? 0)) return { ...own, best };
+  if ((other.saved ?? 0) <= (own.saved ?? 0)) return own;
   const known = own.lines.length > 0 && other.print && samePrint(printOf(own.lines), other.print);
-  return known ? { ...other, best, lines: own.lines, asked: own.asked, wiki: own.wiki } : { ...other, best };
+  return known ? { ...other, lines: own.lines, asked: own.asked, wiki: own.wiki } : other;
 }
 
 /** Réunit la sauvegarde et ce qui est déjà sur l'appareil, sans rien perdre. */
 export function merge(own: Saved, other: Saved): Saved {
   const find = (list: Song[], s: Song) => list.find((o) => keyOf(o) === keyOf(s) || o.videoId === s.videoId);
+  const plays = mergePlays(own.plays, other.plays);
   const mine = own.songs.map((s) => {
     const twin = find(other.songs, s);
-    return twin ? mergeSong(s, twin) : s;
+    if (!twin) return s;
+    const best = Math.max(oldRecord(s, own.plays), oldRecord(twin, other.plays), record(plays, keyOf(s)));
+    return { ...mergeSong(s, twin), best };
   });
   return {
     songs: [...mine, ...other.songs.filter((s) => !find(own.songs, s))],
-    plays: mergePlays(own.plays, other.plays),
+    plays,
     matches: mergeResults(own.matches, other.matches),
     display: isSet(own.display) ? own.display : other.display,
     // Mes règles modifiées l'emportent.

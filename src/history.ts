@@ -1,4 +1,5 @@
-import { loadSongs, saveSongs } from "./songs";
+import { POINTS_PER_WORD } from "./game";
+import { keyOf, loadSongs, saveSongs, type Song } from "./songs";
 
 /** Un passage d'une chanson, sans ses mots : seulement leur empreinte, pour le retrouver. */
 export type Aim = { line: number; from: number; size: number; hash: string };
@@ -23,6 +24,8 @@ export type Play = {
   passage?: string;
   /** Chanson entière : première et dernière ligne chantées, et lignes ratées. */
   whole?: { from: number; to: number; missed: Aim[] };
+  /** Écartée : gardée, mais sans effet sur les progrès, la révision et les records. */
+  out?: true;
 };
 
 const KEY = "parties";
@@ -51,6 +54,7 @@ export function readPlays(saved: unknown): Play[] {
         right: p.right,
         total: p.total,
         ...(p.hint === true && { hint: true }),
+        ...(p.out === true && { out: true }),
         ...(isText(p.kind) && { kind: p.kind }),
         ...(isText(p.moment) && { moment: p.moment }),
         ...(isText(p.passage) && { passage: p.passage }),
@@ -94,5 +98,30 @@ export const mergePlays = (own: Play[], other: Play[]) => {
   return [...own, ...other.filter((p) => !known.has(`${p.date}|${p.song}`))].sort((a, b) => a.date - b.date);
 };
 
-/** Ajoute une partie, ou corrige celle qu'on vient d'enregistrer. */
-export const addPlay = (plays: Play[], play: Play) => [...plays.filter((p) => !samePlay(p, play)), play];
+/** Ajoute une partie, ou corrige celle qu'on vient d'enregistrer. `out` : elle ne compte pas. */
+export function addPlay(plays: Play[], play: Play, out = false): Play[] {
+  const old = plays.find((p) => samePlay(p, play));
+  const aside = old ? old.out : out;
+  return [...plays.filter((p) => p !== old), { ...play, ...(aside && { out: true }) }];
+}
+
+export const counted = (plays: Play[]) => plays.filter((p) => !p.out);
+
+/** Meilleur score d'une chanson, d'après les parties qui comptent. */
+export const record = (plays: Play[], song: string) =>
+  Math.max(
+    0,
+    ...counted(plays)
+      .filter((p) => p.song === song && p.aim && won(p))
+      .map((p) => (p.total * POINTS_PER_WORD) / (p.hint ? 2 : 1)),
+  );
+
+/** Record d'avant l'historique : aucune partie ne l'explique. */
+export const oldRecord = (song: Song, plays: Play[]) => (song.best > record(plays, keyOf(song)) ? song.best : 0);
+
+/** Met les records à jour quand l'historique passe de `before` à `after`. */
+export const withRecords = (songs: Song[], before: Play[], after: Play[]) =>
+  songs.map((s) => {
+    const best = Math.max(oldRecord(s, before), record(after, keyOf(s)));
+    return best === s.best ? s : { ...s, best };
+  });

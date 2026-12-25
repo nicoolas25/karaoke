@@ -38,6 +38,8 @@ export type Match = {
   players: string[];
   songsEach: number;
   known: boolean;
+  /** Joueur dont les tours comptent dans les progrès. */
+  me?: number;
   /** Un tableau commun à deux joueurs, comme dans l'émission ; sinon un par joueur. */
   boards: Cell[][];
   turns: Turn[];

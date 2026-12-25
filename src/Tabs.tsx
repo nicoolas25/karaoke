@@ -24,9 +24,16 @@ export const tabOf = (page: Target): Tab | null => {
   return page.view;
 };
 
+type Props = { current: Tab; onTab: (tab: Tab) => void; demo: boolean; onDemo: (on: boolean) => void };
+
 /** Barre d'onglets : en bas sur un téléphone, en haut sur un grand écran. */
-export const Tabs = ({ current, onTab }: { current: Tab; onTab: (tab: Tab) => void }) => (
-  <nav className="tabbar" aria-label="Navigation principale">
+export const Tabs = ({ current, onTab, demo, onDemo }: Props) => (
+  <nav className={demo ? "tabbar with-demo" : "tabbar"} aria-label="Navigation principale">
+    {demo && (
+      <button className="demo" onClick={() => onDemo(false)}>
+        Mode démo : rien ne compte. Arrêter
+      </button>
+    )}
     {TABS.map(([tab, name, icon]) => (
       <button key={tab} aria-current={tab === current ? "page" : undefined} onClick={() => onTab(tab)}>
         <svg viewBox="0 0 24 24" aria-hidden>

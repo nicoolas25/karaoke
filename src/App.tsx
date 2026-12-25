@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { BackupPage } from "./BackupPage";
 import { REMIND, unsaved, type Saved } from "./backup";
+import { useDemo } from "./demo";
 import { draw } from "./draw";
 import { loadEntries, type Entry } from "./entries";
 import { FindVideo } from "./FindVideo";
 import { Game } from "./Game";
 import { Catalogue } from "./Catalogue";
-import { addPlay, loadPlays, savePlays, type Aim, type Play } from "./history";
+import { addPlay, counted, loadPlays, record, savePlays, withRecords, type Aim, type Play } from "./history";
 import type { Wanted } from "./lyrics";
 import { fromSite, withLines } from "./restore";
 import { plan, type Item } from "./review";
@@ -15,6 +16,7 @@ import { StatsPage } from "./StatsPage";
 import { MatchPage } from "./MatchPage";
 import { MatchSong } from "./MatchSong";
 import { loadMatch, loadResults, saveMatch, saveResults, swapSong, type Match, type Result } from "./match";
+import { DemoSwitch } from "./DemoSwitch";
 import { MorePage } from "./MorePage";
 import { tabOf, Tabs, type Tab } from "./Tabs";
 import { loadRules, saveRules, type Rules } from "./rules";
@@ -37,10 +39,7 @@ export function App() {
     saveRules(next);
   };
   const [plays, setPlays] = useState(loadPlays);
-  const changePlays = (next: Play[]) => {
-    setPlays(next);
-    savePlays(next);
-  };
+  const [demo, setDemo] = useDemo();
   const [match, setMatch] = useState(loadMatch);
   const changeMatch = (next: Match | null) => {
     setMatch(next);
@@ -90,22 +89,34 @@ export function App() {
     setSongs(next);
     saveSongs(next);
   };
+  const changePlays = (next: Play[]) => {
+    const scored = withRecords(songs, plays, next);
+    if (scored.some((s, i) => s !== songs[i])) update(scored);
+    setPlays(next);
+    savePlays(next);
+  };
+  const notePlay = (play: Play) => {
+    // Demande au navigateur de ne pas effacer nos données de lui-même ; il peut refuser.
+    navigator.storage?.persist?.().catch(() => {});
+    changePlays(addPlay(plays, play, demo));
+  };
   // Une chanson dont on change la vidéo remplace l'ancienne et garde son record.
   const save = (song: Song) => {
     const same = (s: Song) => s.videoId === song.videoId || (s.title === song.title && s.artist === song.artist);
-    const best = Math.max(song.best, ...songs.filter(same).map((s) => s.best));
+    const best = Math.max(song.best, record(plays, keyOf(song)), ...songs.filter(same).map((s) => s.best));
     update([{ ...song, best }, ...songs.filter((s) => !same(s))]);
   };
 
   const restore = (next: Saved) => {
     update(next.songs);
-    changePlays(next.plays);
+    setPlays(next.plays);
+    savePlays(next.plays);
     changeRules(next.rules);
     changeResults(next.matches);
     tv.setDisplay(next.display);
   };
 
-  const today = plan(plays, entries, { count: rules.reviewCount, fresh: rules.reviewNew }, Date.now());
+  const today = plan(counted(plays), entries, { count: rules.reviewCount, fresh: rules.reviewNew }, Date.now());
   const openItem = ({ song, video, aim }: Item, move = go) => {
     const cut = song.lastIndexOf("|");
     const wanted = { title: song.slice(0, cut), artist: song.slice(cut + 1) };
@@ -159,7 +170,7 @@ export function App() {
 
   return (
     <>
-      {tab && <Tabs current={tab} onTab={onTab} />}
+      {tab && <Tabs current={tab} onTab={onTab} demo={demo} onDemo={setDemo} />}
       {list}
       {page.view === "home" && (
         <Home
@@ -167,6 +178,8 @@ export function App() {
           due={today.due.length + today.fresh.length}
           unsaved={unsaved([...plays, ...results])}
           running={!!match}
+          demo={demo}
+          onDemo={setDemo}
           onGo={(view) => go({ view })}
           onList={() => go({ view: "list", filters: filters ?? FILTERS })}
           onOpen={open}
@@ -200,6 +213,9 @@ export function App() {
       {page.view === "stats" && (
         <StatsPage
           plays={plays}
+          onPlays={changePlays}
+          demo={demo}
+          onDemo={setDemo}
           entries={entries}
           onFilter={(change) => {
             const filters = { ...FILTERS, ...change };
@@ -238,6 +254,8 @@ export function App() {
             songs={songs}
             rules={rules}
             tv={tv}
+            demo={demo}
+            onPlay={notePlay}
             onMatch={changeMatch}
             onSwap={(song) => {
               changeMatch(swapSong(match, entries, song));
@@ -265,12 +283,11 @@ export function App() {
           onSave={save}
           aim={page.aim}
           tv={tv}
+          demo={demo}
           onNext={nextItem && (() => openItem(nextItem, replace))}
           onPlay={(play) => {
             const song = songs.find((s) => s.videoId === page.id);
-            // Demande au navigateur de ne pas effacer nos données de lui-même ; il peut refuser.
-            navigator.storage?.persist?.().catch(() => {});
-            if (song) changePlays(addPlay(plays, { ...play, song: keyOf(song), video: page.id }));
+            if (song) notePlay({ ...play, song: keyOf(song), video: page.id });
           }}
           onReplace={(song) => go({ view: "find", song, from: page })}
           onRedraw={page.drawn && pool ? () => drawSong(pool) : undefined}
@@ -290,11 +307,13 @@ type HomeProps = {
   unsaved: number;
   /** Un match est en cours. */
   running: boolean;
+  demo: boolean;
+  onDemo: (on: boolean) => void;
   onOpen: (id: string, song?: Wanted) => void;
   onRemove: (s: Song) => void;
 };
 
-function Home({ songs, due, unsaved, running, onList, onGo, onOpen, onRemove }: HomeProps) {
+function Home({ songs, due, unsaved, running, demo, onDemo, onList, onGo, onOpen, onRemove }: HomeProps) {
   const openSong = (s: Song) => onOpen(s.videoId, { title: s.title, artist: s.artist });
   return (
     <main className="home">
@@ -305,6 +324,7 @@ function Home({ songs, due, unsaved, running, onList, onGo, onOpen, onRemove }: 
       </button>
       <button onClick={() => onGo("review")}>Révision du jour{due > 0 && ` (${due})`}</button>
       <button onClick={() => onGo("match")}>{running ? "Reprendre le match" : "Match à plusieurs"}</button>
+      <DemoSwitch demo={demo} onDemo={onDemo} />
       {unsaved >= REMIND && (
         <p className="warning">
           <strong>{unsaved} parties ne sont pas sauvegardées.</strong> Elles ne sont que dans ce navigateur, qui peut
@@ -378,6 +398,7 @@ type ScreenProps = {
   onPlay: (play: Omit<Play, "song" | "video">) => void;
   aim?: Aim;
   tv: Tv;
+  demo: boolean;
   onNext?: () => void;
   onReplace: (song: Wanted) => void;
   onRedraw?: () => void;
@@ -398,6 +419,7 @@ function SongScreen({
   onPlay,
   aim,
   tv,
+  demo,
   onNext,
   onReplace,
   onRedraw,
@@ -449,6 +471,7 @@ function SongScreen({
           Autre vidéo
         </button>
         <TvButtons tv={tv} />
+        {demo && <span className="demo">Démo : ne compte pas</span>}
       </nav>
       <div className="player" ref={yt.host} />
       {onRedraw && (

@@ -1,11 +1,17 @@
 import { useState } from "react";
 import type { Entry } from "./entries";
-import { won, type Play } from "./history";
+import { DemoSwitch } from "./DemoSwitch";
+import { counted, won, type Play } from "./history";
+import { RecentPlays } from "./RecentPlays";
 import { ENOUGH, rates, weak, weekly, type Rate } from "./stats";
 import type { Filters } from "./url";
 
 type Props = {
+  /** Toutes les parties, même celles qui ne comptent pas. */
   plays: Play[];
+  onPlays: (plays: Play[]) => void;
+  demo: boolean;
+  onDemo: (on: boolean) => void;
   entries: Entry[];
   onFilter: (filters: Partial<Filters>) => void;
   onSize: (size: number) => void;
@@ -15,7 +21,8 @@ const percent = (part: number, total: number) => `${Math.round((100 * part) / to
 const detail = (r: Rate) => `${r.won} sur ${r.total}`;
 
 /** Progrès : taux de réussite, évolution et points faibles. */
-export function StatsPage({ plays, entries, onFilter, onSize }: Props) {
+export function StatsPage({ plays: all, onPlays, demo, onDemo, entries, onFilter, onSize }: Props) {
+  const plays = counted(all);
   const games = plays.filter((p) => p.aim);
   const whole = plays.filter((p) => p.whole);
   const sum = (list: Play[], key: "right" | "total") => list.reduce((s, p) => s + p[key], 0);
@@ -37,6 +44,11 @@ export function StatsPage({ plays, entries, onFilter, onSize }: Props) {
           )}
         </dl>
       )}
+      <details>
+        <summary>Choisir ce qui compte</summary>
+        <DemoSwitch demo={demo} onDemo={onDemo} />
+        {all.length > 0 && <RecentPlays plays={all} onPlays={onPlays} />}
+      </details>
       {games.length > 0 && (
         <>
           <h3>Points faibles</h3>

@@ -356,10 +356,23 @@ nav:has(.display) > button { display: none; }
 .tabbar svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .tabbar [aria-current] { color: var(--sung); }
 .tabbar ~ main, .tabbar ~ div > main { padding-bottom: 92px; }
+.tabbar.with-demo { flex-wrap: wrap; }
+.tabbar .demo { background: var(--sung); color: var(--night); flex: 1 0 100%; max-width: none; min-height: 36px; padding: 4px; align-content: center; }
+.demo { background: var(--sung); color: var(--night); border-radius: 8px; font-family: var(--show); text-transform: uppercase; }
+span.demo { padding: 6px 12px; align-self: center; }
+.tabbar.with-demo ~ main, .tabbar.with-demo ~ div > main { padding-bottom: 128px; }
+.check small { display: block; }
+.check.demo-switch { justify-content: flex-start; text-align: left; }
+details section { display: grid; gap: 10px; }
+.plays { list-style: none; margin: 0; padding: 0; }
+.plays .check { justify-content: flex-start; padding: 6px 0; }
+.plays .out { opacity: 0.55; }
 @media (min-width: 900px) and (min-height: 521px) {
   .tabbar { inset: 0 0 auto; border: 0; border-bottom: 1px solid #4a8dff80; }
   .tabbar button { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 20px; }
   .tabbar ~ main, .tabbar ~ div > main { padding: 86px 16px 32px; }
+  .tabbar .demo { order: 1; }
+  .tabbar.with-demo ~ main, .tabbar.with-demo ~ div > main { padding: 122px 16px 32px; }
 }
 
 /* Match */

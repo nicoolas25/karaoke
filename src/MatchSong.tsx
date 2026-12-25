@@ -1,8 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { aimAt } from "./aim";
+import type { Play } from "./history";
+import { analyse } from "./structure";
 import { Cut } from "./Cut";
 import type { Entry } from "./entries";
-import { reviewGap } from "./game";
+import { reviewGap, type Gap } from "./game";
 import {
   boardOf,
   endLevel,
@@ -32,6 +34,9 @@ type Props = {
   songs: Song[];
   rules: Rules;
   tv: Tv;
+  demo: boolean;
+  /** Tour du joueur dont les progrès sont suivis. */
+  onPlay: (play: Play) => void;
   onMatch: (match: Match) => void;
   /** La chanson ne marche pas : une autre la remplace. */
   onSwap: (song: string) => void;
@@ -57,7 +62,7 @@ export function MatchSong({ board, ...props }: Props & { board: ReactNode }) {
 }
 
 function Singing(props: Props & { start: Match; entry: Entry }) {
-  const { start, entry, songs, tv, onSwap, onBack } = props;
+  const { start, entry, songs, tv, demo, onSwap, onBack } = props;
   const key = keyOf(entry);
   const owned = songs.find((s) => keyOf(s) === key);
   const id = owned?.videoId ?? entry.video!;
@@ -95,6 +100,7 @@ function Singing(props: Props & { start: Match; entry: Entry }) {
           </button>
         )}
         <TvButtons tv={tv} />
+        {demo && start.me !== undefined && <span className="demo">Démo : ne compte pas</span>}
       </nav>
       <div className="player" ref={yt.host} />
       {yt.error && <p className="error">{yt.error}</p>}
@@ -120,12 +126,29 @@ type TaskProps = Props & { start: Match; song: Song; yt: ReturnType<typeof useYo
 
 function Task({ start, ...props }: TaskProps) {
   const phase = phaseOf(start);
-  if (phase === "themes") return <Theme {...props} start={start} />;
+  const { song, onPlay } = props;
+  /** Note la coupure dans les progrès, si c'est le tour de « moi ». */
+  const note = (gap: Gap, { marks, hint }: { marks: boolean[]; hint: boolean }) => {
+    if (playerOf(start) !== start.me) return;
+    onPlay({
+      date: Date.now(),
+      song: keyOf(song),
+      video: song.videoId,
+      right: marks.filter(Boolean).length,
+      total: marks.length,
+      hint: hint || undefined,
+      aim: aimAt(gap.line, gap.from, gap.words),
+      kind: analyse(song.lines)[gap.line] ?? undefined,
+    });
+  };
+  if (phase === "themes") return <Theme {...props} start={start} note={note} />;
   if (phase === "same") return <Same {...props} start={start} />;
-  return <Final {...props} start={start} />;
+  return <Final {...props} start={start} note={note} />;
 }
 
-function Theme({ start, song, yt, rules, tv, onMatch, onSwap, onBack }: TaskProps) {
+type CutProps = TaskProps & { note: (gap: Gap, result: { marks: boolean[]; hint: boolean }) => void };
+
+function Theme({ start, note, song, yt, rules, tv, onMatch, onSwap, onBack }: CutProps) {
   const { pending, players } = start;
   const { points, theme } = start.boards[boardOf(start)][pending!.cell];
   const player = players[playerOf(start)];
@@ -148,7 +171,10 @@ function Theme({ start, song, yt, rules, tv, onMatch, onSwap, onBack }: TaskProp
       hint={false}
       aloud
       tv={tv.on}
-      onResult={({ won }) => onMatch(endTurn(start, won))}
+      onResult={(result) => {
+        note(gap, result);
+        onMatch(endTurn(start, result.won));
+      }}
       title={({ won }) => (won ? `${points} points pour ${player} !` : `Pas de points pour ${player}.`)}
       why={`${theme}, ${gap.words.length} mots manquants.`}
     >
@@ -179,7 +205,7 @@ function Same({ start, song, yt, onMatch, onSwap, onBack }: TaskProps) {
   );
 }
 
-function Final({ start, song, yt, rules, tv, onMatch, onSwap, onBack }: TaskProps) {
+function Final({ start, note, song, yt, rules, tv, onMatch, onSwap, onBack }: CutProps) {
   const [match, setMatch] = useState(() => {
     const aims = start.final!.aims ?? finalAims(song.lines, rules);
     return { ...start, final: { ...start.final!, aims } };
@@ -212,7 +238,10 @@ function Final({ start, song, yt, rules, tv, onMatch, onSwap, onBack }: TaskProp
       hintLabel="Initiales (une seule fois)"
       aloud
       tv={tv.on}
-      onResult={({ won, hint }) => change(endLevel(match, won, hint))}
+      onResult={(result) => {
+        note(gap, result);
+        change(endLevel(match, result.won, result.hint));
+      }}
       title={({ won }) => (won ? `${player} a ${euros(gain)} !` : `Perdu : ${player} repart sans rien.`)}
       why={
         match.final.gain === undefined && next

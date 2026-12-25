@@ -189,7 +189,7 @@ export function Game({
       points={points}
       hint
       tv={tv}
-      onResult={({ marks, won, hint }) => {
+      onResult={({ marks, hint }) => {
         onPlay({
           date: Date.now(),
           right: marks.filter(Boolean).length,
@@ -200,8 +200,6 @@ export function Game({
           moment: moment === "Au hasard" ? undefined : moment,
           passage: passage === "tous" ? undefined : passage,
         });
-        const gain = hint ? points / 2 : points;
-        if (won && gain > saved.best) onSave({ ...saved, best: gain });
       }}
       title={({ won, hint }) =>
         won ? `Bravo, ${hint ? points / 2 : points} points !` : "Ce n'étaient pas les bonnes paroles."
