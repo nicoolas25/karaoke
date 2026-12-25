@@ -12,6 +12,7 @@ export const TYPES = {
   duo: "Duo ou trio",
   groupe: "Groupe",
   reprise: "Reprise",
+  autres: "Autres",
 };
 export type SongType = keyof typeof TYPES;
 

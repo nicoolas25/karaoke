@@ -52,7 +52,7 @@ export function Catalogue({ songs, filters, onFilter, onPick, onFind, onDraw, on
     (e) => e[list][period] > 0 && normalize(e.title + e.artist).includes(normalize(query)),
   );
   const ofDecade = (d?: number) => (e: Entry) => !d || e.decade === d;
-  const ofType = (t?: SongType) => (e: Entry) => !t || !!e.types?.includes(t);
+  const ofType = (t?: SongType) => (e: Entry) => !t || (t === "autres" ? !e.types : !!e.types?.includes(t));
   // Chaque choix annonce combien de chansons il laisserait.
   const count = (d?: number, t?: SongType) => listed.filter(ofDecade(d)).filter(ofType(t)).length;
 
@@ -114,7 +114,7 @@ export function Catalogue({ songs, filters, onFilter, onPick, onFind, onDraw, on
           value={type ?? ""}
           onChange={(e) => filter({ type: (e.target.value || undefined) as SongType | undefined })}
         >
-          <option value="">Tous types</option>
+          <option value="">Tous les types</option>
           {(Object.keys(TYPES) as SongType[]).map((t) => (
             <option key={t} value={t}>
               {TYPES[t]} ({count(decade, t)})
