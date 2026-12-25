@@ -5,7 +5,7 @@ import { canSingAll, WholeSong } from "./WholeSong";
 import { candidates, check, MOMENTS, pickGap, reviewGap, type Gap, type Moment, type Passage } from "./game";
 import type { Aim, Play } from "./history";
 import { Lyrics } from "./Lyrics";
-import { describe, measure } from "./difficulty";
+import { brief, describe, measure } from "./difficulty";
 import { RULES, type Rules } from "./rules";
 import { Synced } from "./Synced";
 import { Structure } from "./Structure";
@@ -107,22 +107,27 @@ export function Game({
     const stats = measure(lines);
     return (
       <section className="choose">
-        <div className="theme">
-          {size > 1 ? `${size} mots manquants` : "1 mot manquant"}
-          <b aria-label={`${pointsFor(size)} points`}>{pointsFor(size)}</b>
-        </div>
         <div className="card">
           <strong>{song.title}</strong>
           <span>{song.artist}</span>
           <Synced sync={sync} />
-          {stats && <small>{describe(stats)}</small>}
+          {stats && <small>{brief(stats)}</small>}
         </div>
+        {sync !== "sûr" && (
+          <div className="tabs">
+            <button onClick={() => onSave({ ...saved, saved: Date.now() })}>Le calage est bon</button>
+            <button onClick={() => onStep("edit")}>Caler</button>
+          </div>
+        )}
         <label className="size">
-          Combien de mots à trouver ?
+          <span className="theme">
+            {size > 1 ? `${size} mots manquants` : "1 mot manquant"}
+            <b aria-label={`${pointsFor(size)} points`}>{pointsFor(size)}</b>
+          </span>
           <input type="range" min={1} max={15} value={size} onChange={(e) => set({ size: Number(e.target.value) })} />
           {size > 9 && <small>50 points au maximum, comme dans l'émission : un thème n'y dépasse pas 9 mots.</small>}
         </label>
-        <button className="main" disabled={!yt.ready || !possible} onClick={() => onStep("play")}>
+        <button className="main sing" disabled={!yt.ready || !possible} onClick={() => onStep("play")}>
           Chanter
         </button>
         {!possible && (
@@ -156,7 +161,6 @@ export function Game({
             </span>
           </label>
         )}
-        {sync !== "sûr" && <button onClick={() => onSave({ ...saved, saved: Date.now() })}>Le calage est bon</button>}
         <details className="options" open={options} onToggle={(e) => setOptions(e.currentTarget.open)}>
           <summary>
             Options : {moment.toLowerCase()}, {PASSAGE_TEXTS[passage]},{" "}
@@ -183,6 +187,7 @@ export function Game({
               </button>
             ))}
           </fieldset>
+          {stats && <p>{describe(stats)}</p>}
           <Structure lines={lines} places={places} moment={moment} />
           <label className="check">
             <input type="checkbox" checked={short} onChange={(e) => set({ short: e.target.checked })} />

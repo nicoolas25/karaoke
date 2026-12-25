@@ -35,5 +35,8 @@ export const effort = ([, fresh, speed]: Stats) => fresh + speed;
 export const level = (stats: Stats): Level =>
   effort(stats) < 235 ? "facile" : effort(stats) < 305 ? "moyenne" : "difficile";
 
+/** En bref, pour les cartes de chansons. */
+export const brief = (stats: Stats) => `${LEVELS[level(stats)]} · ${stats[0]} mots`;
+
 export const describe = (stats: Stats) =>
   `${LEVELS[level(stats)]} · ${stats[0]} mots, dont ${stats[1]} à retenir · ${stats[2]} mots/min`;

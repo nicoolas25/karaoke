@@ -476,15 +476,15 @@ function SongScreen({
             Changer de vidéo
           </button>
         )}
+        {onRedraw && (
+          <button className="quiet" onClick={onRedraw}>
+            Autre tirage
+          </button>
+        )}
         <TvButtons tv={tv} />
         {demo && <span className="demo">Démo : ne compte pas</span>}
       </nav>
       <div className="player" ref={yt.host} />
-      {onRedraw && (
-        <button className="quiet" onClick={onRedraw}>
-          Tirer une autre chanson
-        </button>
-      )}
       {yt.error && <p className="error">{yt.error}</p>}
       {loading ? (
         <p role="status">Chargement des paroles…</p>

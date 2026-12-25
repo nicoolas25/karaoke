@@ -28,17 +28,21 @@ export const Structure = ({ lines, places, moment }: { lines: Line[]; places: Ca
         </strong>
         {moved && <span>Rien de nouveau à deviner à ce moment-là : la coupure se fera au plus près.</span>}
         <span className="legend">
-          <i className="couplet" /> Couplet
-          <i className="refrain" /> Refrain
+          <span>
+            <i className="couplet" /> Couplet
+          </span>
+          <span>
+            <i className="refrain" /> Refrain
+          </span>
           {kinds.includes("piege") && (
-            <>
+            <span>
               <i className="piege" /> Piège : refrain dont les mots changent
-            </>
+            </span>
           )}
           {known.length > 0 && (
-            <>
+            <span>
               <i className="asked" /> Déjà demandé dans l'émission ({share} % des tirages)
-            </>
+            </span>
           )}
         </span>
       </figcaption>

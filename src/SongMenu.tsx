@@ -18,7 +18,7 @@ export function SongMenu({ song, sync, playing, onSync, onVideo, onSave }: Props
   if (!open)
     return (
       <button className="quiet" aria-expanded={false} onClick={() => setOpen(true)}>
-        Chanson ▾
+        ☰ Chanson
       </button>
     );
   const choose = (plain: boolean) => onSave({ ...song, plain });

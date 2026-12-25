@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { loadEntries, ready, type Data, type Entry } from "./entries";
 import type { Wanted } from "./lyrics";
-import { describe, effort, level, LEVELS, measure, type Stats } from "./difficulty";
+import { brief, effort, level, LEVELS, measure, type Stats } from "./difficulty";
 import { keyOf, syncOf, type Song } from "./songs";
 import { MySongs } from "./MySongs";
 import { Synced } from "./Synced";
@@ -188,7 +188,7 @@ export function Catalogue({ songs, onSongs, filters, onFilter, onPick, onFind, o
                   <strong>{e.title}</strong>
                   <span>{e.artist}</span>
                   <Synced sync={syncOf(e, owned(e))} />
-                  {e.stats && <small>{describe(e.stats)}</small>}
+                  {e.stats && <small>{brief(e.stats)}</small>}
                   <b aria-label={`${e[list][period]} passages`}>{e[list][period]}</b>
                 </button>
               </li>
