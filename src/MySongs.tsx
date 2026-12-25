@@ -3,22 +3,21 @@ import type { Entry } from "./entries";
 import type { Wanted } from "./lyrics";
 import { keyOf, syncOf, type Song } from "./songs";
 import { Synced } from "./Synced";
-import { normalize } from "./text";
 import { videoId } from "./youtube";
 
 type Props = {
   songs: Song[];
+  /** Celles que laissent la recherche et les filtres. */
+  found: Song[];
   onSongs: (songs: Song[]) => void;
   entries: Entry[];
-  query: string;
   onOpen: (id: string, song?: Wanted) => void;
   onDraw: (pool: Wanted[]) => void;
 };
 
 /** Chansons déjà ouvertes sur cet appareil, et ajout d'une vidéo. */
-export function MySongs({ songs, onSongs, entries, query, onOpen, onDraw }: Props) {
+export function MySongs({ songs, found, onSongs, entries, onOpen, onDraw }: Props) {
   const [removed, setRemoved] = useState<{ song: Song; at: number }>();
-  const found = songs.filter((s) => normalize(s.title + s.artist).includes(normalize(query)));
   return (
     <>
       <details>
@@ -39,12 +38,13 @@ export function MySongs({ songs, onSongs, entries, query, onOpen, onDraw }: Prop
         </p>
       )}
       {!songs.length && <p>Les chansons que vous ouvrez se rangent ici.</p>}
+      {songs.length > 0 && !found.length && <p>Aucune chanson déjà ouverte ne correspond à ces choix.</p>}
       {found.length > 0 && (
         <button
           className="main"
           onClick={() => onDraw(found.map(({ title, artist, videoId }) => ({ title, artist, video: videoId })))}
         >
-          Tirer une de mes chansons
+          Tirer une chanson au hasard
         </button>
       )}
       <ul className="songs">

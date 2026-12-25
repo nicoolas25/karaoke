@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { loadEntries, ready, type Data, type Entry } from "./entries";
 import type { Wanted } from "./lyrics";
-import { describe, effort, level, LEVELS, type Stats } from "./difficulty";
-import { syncOf, type Song } from "./songs";
+import { describe, effort, level, LEVELS, measure, type Stats } from "./difficulty";
+import { keyOf, syncOf, type Song } from "./songs";
 import { MySongs } from "./MySongs";
 import { Synced } from "./Synced";
 import { normalize } from "./text";
@@ -19,7 +19,7 @@ type Props = {
 };
 
 const PAGE = 50;
-const LISTS = { classic: "Classique", same: "Même chanson", mine: "Mes chansons" } as const;
+const LISTS = { classic: "Classique", same: "Même chanson", mine: "Déjà ouvertes" } as const;
 const LEVEL_NAMES = { ...LEVELS, inconnue: "Non mesurée" };
 
 /** Du plus petit au plus grand. */
@@ -60,13 +60,19 @@ export function Catalogue({ songs, onSongs, filters, onFilter, onPick, onFind, o
     else onFind(e);
   };
 
-  const listed = (data?.songs ?? []).filter(
-    (e) => e[list][0] > 0 && normalize(e.title + e.artist).includes(normalize(query)),
+  // Une chanson ajoutée par lien YouTube n'est pas dans l'émission : ni passages, ni décennie, ni type.
+  const known = new Map((data?.songs ?? []).map((e) => [keyOf(e), e]));
+  const opened = (song: Song): Entry => ({
+    ...(known.get(keyOf(song)) ?? { title: song.title, artist: song.artist, classic: [0, 0], same: [0, 0] }),
+    stats: known.get(keyOf(song))?.stats ?? measure(song.lines) ?? undefined,
+  });
+  const listed = (mine ? songs.map(opened) : (data?.songs ?? []).filter((e) => e[list][0] > 0)).filter((e) =>
+    normalize(e.title + e.artist).includes(normalize(query)),
   );
   const matches = (change: Partial<Filters>) => {
     const { period, decade, type, level: wanted } = { ...filters, ...change };
     return (e: Entry) =>
-      e[list][period] > 0 &&
+      (!period || e[list][1] > 0 || (mine && e.same[1] > 0)) &&
       (!decade || e.decade === decade) &&
       (!type || (type === "autres" ? !e.types : !!e.types?.includes(type))) &&
       (!wanted || (e.stats ? level(e.stats) : "inconnue") === wanted);
@@ -74,10 +80,11 @@ export function Catalogue({ songs, onSongs, filters, onFilter, onPick, onFind, o
   // Chaque choix annonce combien de chansons il laisserait.
   const count = (change: Partial<Filters>) => ` (${listed.filter(matches(change)).length})`;
 
-  const mostPlayed = (a: Entry, b: Entry) => b[list][period] - a[list][period] || b[list][0] - a[list][0];
+  // Les chansons déjà ouvertes restent dans leur ordre : la dernière d'abord.
+  const usual = (a: Entry, b: Entry) => (mine ? 0 : b[list][period] - a[list][period] || b[list][0] - a[list][0]);
   // Une chanson non mesurée passe après les autres.
   const rank = (e: Entry) => (sort && e.stats ? ORDERS[sort](e.stats) : Infinity);
-  const found = listed.filter(matches({})).sort((a, b) => (sort && rank(a) - rank(b)) || mostPlayed(a, b));
+  const found = listed.filter(matches({})).sort((a, b) => (sort && rank(a) - rank(b)) || usual(a, b));
 
   const playable = ready(found, songs);
   const chosen = [
@@ -105,57 +112,59 @@ export function Catalogue({ songs, onSongs, filters, onFilter, onPick, onFind, o
         value={query}
         onChange={(e) => filter({ query: e.target.value })}
       />
+      {(!mine || songs.length > 0) && (
+        <details>
+          <summary>Filtres et ordre{chosen.length > 0 && ` : ${chosen.join(", ")}`}</summary>
+          <div className="tabs">
+            <Select
+              label="Passages dans l'émission"
+              all="Depuis toujours"
+              value={period || undefined}
+              options={[[1, `Depuis 2 ans${count({ period: 1 })}`]]}
+              onChange={(value) => filter({ period: value ? 1 : 0 })}
+            />
+            <Select
+              label="Décennie"
+              all="Toutes décennies"
+              value={decade}
+              options={DECADES.map((d) => [d, `Années ${d}${count({ decade: d })}`])}
+              onChange={(value) => filter({ decade: Number(value) || undefined })}
+            />
+            <Select
+              label="Type de chanson"
+              all="Tous les types"
+              value={type}
+              options={entries(TYPES).map(([t, name]) => [t, name + count({ type: t })])}
+              onChange={(value) => filter({ type: value as SongType | undefined })}
+            />
+            <Select
+              label="Difficulté"
+              all="Toutes difficultés"
+              value={filters.level}
+              options={entries(LEVEL_NAMES).map(([l, name]) => [l, name + count({ level: l })])}
+              onChange={(value) => filter({ level: value as Filters["level"] })}
+            />
+            <Select
+              label="Ordre"
+              all={mine ? "Les dernières ouvertes" : "Les plus jouées"}
+              value={sort}
+              options={entries(SORTS)}
+              onChange={(value) => filter({ sort: value as Sort | undefined })}
+            />
+          </div>
+        </details>
+      )}
       {mine ? (
         <MySongs
+          found={found.map((e) => songs.find((s) => keyOf(s) === keyOf(e))!)}
           songs={songs}
           onSongs={onSongs}
           entries={data?.songs ?? []}
-          query={query}
           onOpen={onPick}
           onDraw={onDraw}
         />
       ) : (
         <>
-          <details>
-            <summary>Filtres et ordre{chosen.length > 0 && ` : ${chosen.join(", ")}`}</summary>
-            <div className="tabs">
-              <Select
-                label="Passages dans l'émission"
-                all="Depuis toujours"
-                value={period || undefined}
-                options={[[1, `Depuis 2 ans${count({ period: 1 })}`]]}
-                onChange={(value) => filter({ period: value ? 1 : 0 })}
-              />
-              <Select
-                label="Décennie"
-                all="Toutes décennies"
-                value={decade}
-                options={DECADES.map((d) => [d, `Années ${d}${count({ decade: d })}`])}
-                onChange={(value) => filter({ decade: Number(value) || undefined })}
-              />
-              <Select
-                label="Type de chanson"
-                all="Tous les types"
-                value={type}
-                options={entries(TYPES).map(([t, name]) => [t, name + count({ type: t })])}
-                onChange={(value) => filter({ type: value as SongType | undefined })}
-              />
-              <Select
-                label="Difficulté"
-                all="Toutes difficultés"
-                value={filters.level}
-                options={entries(LEVEL_NAMES).map(([l, name]) => [l, name + count({ level: l })])}
-                onChange={(value) => filter({ level: value as Filters["level"] })}
-              />
-              <Select
-                label="Ordre"
-                all="Les plus jouées"
-                value={sort}
-                options={entries(SORTS)}
-                onChange={(value) => filter({ sort: value as Sort | undefined })}
-              />
-            </div>
-          </details>
           {error && <p className="error">{error}</p>}
           <button className="main" disabled={!playable.length} onClick={() => onDraw(playable)}>
             Tirer une chanson au hasard
