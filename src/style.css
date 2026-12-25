@@ -269,3 +269,51 @@ h3 { margin: 0 0 6px; font-family: var(--show); font-weight: 400; font-size: 24p
   .tv .stage .lyrics form .row { grid-column: 1 / -1; }
   .tv .stage .lyrics h2 { font-size: 7vh; }
 }
+
+/* Barre d'onglets : en bas sous le pouce, en haut sur un grand écran */
+.tabbar { position: fixed; z-index: 5; inset: auto 0 0; display: flex; justify-content: center; padding-bottom: env(safe-area-inset-bottom); background: var(--night); border-top: 1px solid #4a8dff80; }
+.tabbar button { flex: 1; max-width: 150px; display: grid; justify-items: center; gap: 2px; min-height: 58px; padding: 7px 2px 5px; border: 0; border-radius: 0; background: none; font-size: 16px; line-height: 1; color: #bcd6ff; }
+.tabbar svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tabbar [aria-current] { color: var(--sung); }
+.tabbar ~ main { padding-bottom: 92px; }
+@media (min-width: 900px) and (min-height: 521px) {
+  .tabbar { inset: 0 0 auto; border: 0; border-bottom: 1px solid #4a8dff80; }
+  .tabbar button { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 20px; }
+  .tabbar ~ main { padding: 86px 16px 32px; }
+}
+
+/* Match */
+.add .check { justify-content: flex-start; }
+.scores { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; margin: 0; padding: 0; text-align: center; }
+.scores li { padding: 8px 6px 4px; border: 2px solid transparent; border-radius: 10px; background: #04124fd0; }
+.scores span { display: block; overflow: hidden; text-overflow: ellipsis; }
+.scores b { font: 34px/1.1 var(--show); }
+.scores [aria-current] { border-color: var(--sung); color: var(--sung); }
+.board { display: grid; gap: 10px; }
+.board .theme { width: 100%; }
+.board small { display: block; font: 14px/1.3 system-ui, sans-serif; letter-spacing: 0; text-transform: none; }
+.board b { top: calc(50% - 17px); font-size: 30px; }
+.board :disabled { opacity: 0.3; }
+.three { grid-template-columns: repeat(3, 1fr); }
+.players { flex-wrap: nowrap; }
+.ranking { width: 100%; border-spacing: 0 6px; }
+.ranking th { font-weight: 400; text-align: left; overflow-wrap: anywhere; }
+.ranking td, .ranking thead th:not(:first-child) { text-align: right; padding-left: 10px; white-space: nowrap; }
+.ranking thead { font-size: 14px; }
+.scroll { overflow-x: auto; }
+.summary { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 6px; }
+.same-words li { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.same-words button { width: auto; min-height: 44px; padding: 6px 12px; }
+.same-words .good { color: var(--good); border-color: var(--good); }
+.same-words .bad { color: var(--bad); border-color: var(--bad); }
+
+/* Plein écran sur une télé ou un vidéoprojecteur : il y a la place de garder la vidéo visible. */
+@media (orientation: landscape) and (min-height: 700px) {
+  .tv .stage > section { min-height: calc(100dvh - 224px); }
+  .tv .stage .player { order: 0; }
+  .tv .stage nav { order: 1; }
+  .tv .stage .bar { min-height: 20vh; font-size: min(6vw, 11vh); }
+}
+@media (min-width: 1600px) and (min-height: 850px) {
+  .match { zoom: 1.4; }
+}

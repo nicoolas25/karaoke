@@ -48,6 +48,16 @@ const catalogue = songs.map(({ page, artist, classic, same }) => {
   };
 });
 
+// Thèmes de l'émission : seulement les paires jouables tout de suite, chaque chanson par son rang dans la liste.
+const rank = new Map(songs.map(({ page }, i) => [page, i]));
+const ready = (i) => catalogue[i]?.video && !catalogue[i].unsynced && catalogue[i].stats;
+const themes = {};
+for (const [name, pairs] of Object.entries(await read("themes"))) {
+  const playable = pairs.map((pair) => pair.map((page) => rank.get(page))).filter((pair) => pair.every(ready));
+  if (playable.length) themes[name] = playable;
+}
+
 await mkdir("public", { recursive: true });
 await writeFile("public/catalogue.json", JSON.stringify({ updated, songs: catalogue }));
-console.log(`${catalogue.length} chansons, jusqu'au ${updated}`);
+await writeFile("public/themes.json", JSON.stringify(themes));
+console.log(`${catalogue.length} chansons et ${Object.keys(themes).length} thèmes, jusqu'au ${updated}`);

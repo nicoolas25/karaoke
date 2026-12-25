@@ -13,7 +13,6 @@ type Props = {
   onPick: (videoId: string, song: Wanted) => void;
   onFind: (song: Wanted) => void;
   onDraw: (pool: Wanted[]) => void;
-  onBack: () => void;
 };
 
 const PAGE = 50;
@@ -32,7 +31,7 @@ const ORDERS: Record<Sort, (stats: Stats) => number> = {
 const entries = <K extends string>(names: Record<K, string>) => Object.entries(names) as [K, string][];
 
 /** Chansons de l'émission, les plus jouées d'abord. */
-export function Catalogue({ songs, filters, onFilter, onPick, onFind, onDraw, onBack }: Props) {
+export function Catalogue({ songs, filters, onFilter, onPick, onFind, onDraw }: Props) {
   const [data, setData] = useState<Data>();
   const [error, setError] = useState("");
   const { list, period, query, decade, type, sort } = filters;
@@ -82,11 +81,6 @@ export function Catalogue({ songs, filters, onFilter, onPick, onFind, onDraw, on
 
   return (
     <main className="home">
-      <nav>
-        <button className="quiet" onClick={onBack}>
-          ← Retour
-        </button>
-      </nav>
       <h2>Chansons de l'émission</h2>
       <div className="tabs">
         {(Object.keys(LISTS) as (keyof typeof LISTS)[]).map((l) => (

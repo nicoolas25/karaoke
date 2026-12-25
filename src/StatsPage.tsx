@@ -9,14 +9,13 @@ type Props = {
   entries: Entry[];
   onFilter: (filters: Partial<Filters>) => void;
   onSize: (size: number) => void;
-  onBack: () => void;
 };
 
 const percent = (part: number, total: number) => `${Math.round((100 * part) / total)} %`;
 const detail = (r: Rate) => `${r.won} sur ${r.total}`;
 
 /** Progrès : taux de réussite, évolution et points faibles. */
-export function StatsPage({ plays, entries, onFilter, onSize, onBack }: Props) {
+export function StatsPage({ plays, entries, onFilter, onSize }: Props) {
   const games = plays.filter((p) => p.aim);
   const whole = plays.filter((p) => p.whole);
   const sum = (list: Play[], key: "right" | "total") => list.reduce((s, p) => s + p[key], 0);
@@ -26,11 +25,6 @@ export function StatsPage({ plays, entries, onFilter, onSize, onBack }: Props) {
   const train = (r: Rate) => (r.filter ? onFilter(r.filter) : onSize(r.size!));
   return (
     <main className="home">
-      <nav>
-        <button className="quiet" onClick={onBack}>
-          ← Retour
-        </button>
-      </nav>
       <h2>Progrès</h2>
       {!plays.length && <p>Rien à montrer pour l'instant : vos prochaines parties s'inscriront ici.</p>}
       {plays.length > 0 && (

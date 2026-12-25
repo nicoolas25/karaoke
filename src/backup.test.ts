@@ -26,7 +26,7 @@ const play = (date: number): Play => ({
   total: 3,
   aim: { line: 1, from: 0, size: 3, hash: "abc" },
 });
-const saved = (songs: Song[], plays: Play[] = [], rules = RULES): Saved => ({ songs, plays, rules });
+const saved = (songs: Song[], plays: Play[] = [], rules = RULES): Saved => ({ songs, plays, rules, matches: [] });
 
 test("la sauvegarde ne contient aucune parole et redonne tout le reste", () => {
   const text = toFile(saved([song("a", { offset: 1.5, best: 40, saved: 5 })], [play(1)], { ...RULES, lead: 1 }));

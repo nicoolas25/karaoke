@@ -1,15 +1,16 @@
 import { mergePlays, readPlays, type Play } from "./history";
+import { mergeResults, readResults, type Result } from "./match";
 import { changed, readRules, type Rules } from "./rules";
 import { keyOf, lighten, printOf, samePrint, type Print, type Song } from "./songs";
 
 /** Tout ce que l'application garde sur l'appareil, sauf la clé YouTube. */
-export type Saved = { songs: Song[]; plays: Play[]; rules: Rules };
+export type Saved = { songs: Song[]; plays: Play[]; rules: Rules; matches: Result[] };
 
 const APP = "a-vous-de-chanter";
 const VERSION = 1;
 
 /** Fichier de sauvegarde, sans aucune parole : il peut circuler. */
-export const toFile = ({ songs, plays, rules }: Saved, now = new Date()) =>
+export const toFile = ({ songs, plays, rules, matches }: Saved, now = new Date()) =>
   JSON.stringify({
     app: APP,
     version: VERSION,
@@ -19,6 +20,7 @@ export const toFile = ({ songs, plays, rules }: Saved, now = new Date()) =>
       return { videoId, title, artist, offset, best, wiki, plain, track, pasted, saved, print };
     }),
     plays,
+    matches,
     rules: Object.fromEntries(changed(rules).map((key) => [key, rules[key]])),
   });
 
@@ -63,6 +65,7 @@ export function fromFile(text: string): Saved & { date: string } {
     date: isText(file.date) ? file.date : "",
     songs: file.songs.flatMap(readSong),
     plays: readPlays(file.plays),
+    matches: readResults(file.matches),
     rules: readRules(file.rules && typeof file.rules === "object" ? file.rules : {}),
   };
 }
@@ -85,6 +88,7 @@ export function merge(own: Saved, other: Saved): Saved {
   return {
     songs: [...mine, ...other.songs.filter((s) => !find(own.songs, s))],
     plays: mergePlays(own.plays, other.plays),
+    matches: mergeResults(own.matches, other.matches),
     // Mes règles modifiées l'emportent.
     rules: { ...other.rules, ...Object.fromEntries(changed(own.rules).map((key) => [key, own.rules[key]])) },
   };
@@ -97,6 +101,8 @@ export function compare(own: Saved, other: Saved) {
   return {
     newSongs: merged.songs.length - own.songs.length,
     newPlays: merged.plays.length - own.plays.length,
+    newMatches: merged.matches.length - own.matches.length,
+    lostMatches: merged.matches.length - other.matches.length,
     newSyncs: own.songs.filter((s, i) => s.offset !== merged.songs[i].offset || s.videoId !== merged.songs[i].videoId)
       .length,
     lostSongs: own.songs.filter((s) => !names.has(keyOf(s)) && !names.has(s.videoId)).length,
@@ -111,7 +117,7 @@ const KEY = "sauvegarde";
 export const lastExport = () => Number(localStorage.getItem(KEY)) || 0;
 export const noteExport = () => localStorage.setItem(KEY, String(Date.now()));
 
-/** Parties jouées depuis le dernier export. */
-export const unsaved = (plays: Play[], date = lastExport()) => plays.filter((p) => p.date > date).length;
+/** Parties et matchs joués depuis le dernier export. */
+export const unsaved = (played: { date: number }[], date = lastExport()) => played.filter((p) => p.date > date).length;
 /** Au-delà, l'accueil rappelle d'exporter. */
 export const REMIND = 20;

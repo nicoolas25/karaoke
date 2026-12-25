@@ -1,3 +1,4 @@
 node_modules
 dist
 public/catalogue.json
+public/themes.json

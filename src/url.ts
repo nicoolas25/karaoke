@@ -49,6 +49,9 @@ export type Target =
   | { view: "review" }
   | { view: "stats" }
   | { view: "backup" }
+  | { view: "more" }
+  /** Match à plusieurs : le tableau, ou la chanson en cours. */
+  | { view: "match"; singing?: boolean }
   | SongPage;
 export type SongPage = {
   view: "song";
@@ -70,7 +73,7 @@ export const SETTINGS: Settings = { size: 5, moment: "Au hasard", passage: "tous
 
 const LISTS = { classic: "classique", same: "meme-chanson" };
 const STEPS = { edit: "calage", play: "jeu", whole: "entiere" };
-const PAGES = { review: "revision", stats: "statistiques", backup: "sauvegarde" };
+const PAGES = { review: "revision", stats: "statistiques", backup: "sauvegarde", more: "plus", match: "match" };
 const MOMENTS = { "Au hasard": "", Début: "debut", Milieu: "milieu", Fin: "fin" };
 const PASSAGES = { tous: "", refrain: "refrain", couplet: "couplet", piege: "piege" };
 
@@ -108,6 +111,7 @@ export function toUrl(page: Target): string {
   }
   if (page.view === "rules") put({ ecran: "regles", chanson: page.id });
   if (page.view in PAGES) put({ ecran: PAGES[page.view as keyof typeof PAGES] });
+  if (page.view === "match") put({ tour: page.singing && "chanson" });
   if (page.view === "song") {
     const { size, moment, passage, short } = page.settings;
     put({ chanson: page.id });
@@ -135,6 +139,7 @@ export function fromUrl(search: string): Target {
   const id = /^[\w-]{11}$/.test(get("chanson")) ? get("chanson") : undefined;
   if (get("ecran") === "regles") return { view: "rules", id };
   const own = keyOf(PAGES, get("ecran"));
+  if (own === "match") return { view: own, singing: get("tour") === "chanson" };
   if (own) return { view: own };
   if (id) {
     const [, line, from, words, hash] = get("extrait").match(/^(\d+)\.(\d+)\.(\d+)\.(\w+)$/) ?? [];

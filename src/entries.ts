@@ -1,6 +1,6 @@
 import type { Stats } from "./difficulty";
 import type { Wanted } from "./lyrics";
-import type { Print } from "./songs";
+import { keyOf, type Print } from "./songs";
 import type { SongType } from "./url";
 
 /** Chanson de l'émission. Passages dans chaque liste : [depuis toujours, depuis 2 ans]. */
@@ -16,6 +16,8 @@ export type Entry = Wanted & {
   sync?: { offset: number; track?: number; print: Print };
 };
 export type Data = { updated: string; songs: Entry[] };
+/** Thèmes proposés dans l'émission, et leurs paires de chansons (« titre|artiste »). */
+export type Themes = [name: string, pairs: [string, string][]][];
 
 let data: Promise<Data> | undefined;
 
@@ -26,5 +28,22 @@ export const loadEntries = (): Promise<Data> =>
     .then((r) => r.json())
     .catch((e) => {
       data = undefined;
+      throw e;
+    }));
+
+let themes: Promise<Themes> | undefined;
+
+/** Thèmes de l'émission ; lus seulement pour un match. */
+export const loadThemes = (): Promise<Themes> =>
+  (themes ??= Promise.all([loadEntries(), fetch("themes.json", { cache: "no-cache" }).then((r) => r.json())])
+    // Dans le fichier, une chanson est son rang dans la liste.
+    .then(([{ songs }, file]) =>
+      Object.entries(file as Record<string, [number, number][]>).map(([name, pairs]): Themes[number] => [
+        name,
+        pairs.map(([a, b]) => [keyOf(songs[a]), keyOf(songs[b])]),
+      ]),
+    )
+    .catch((e) => {
+      themes = undefined;
       throw e;
     }));

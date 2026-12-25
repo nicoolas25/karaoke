@@ -12,6 +12,11 @@ import { fromSite, withLines } from "./restore";
 import { plan, type Item } from "./review";
 import { ReviewPage } from "./ReviewPage";
 import { StatsPage } from "./StatsPage";
+import { MatchPage } from "./MatchPage";
+import { MatchSong } from "./MatchSong";
+import { loadMatch, loadResults, saveMatch, saveResults, swapSong, type Match, type Result } from "./match";
+import { MorePage } from "./MorePage";
+import { tabOf, Tabs, type Tab } from "./Tabs";
 import { loadRules, saveRules, type Rules } from "./rules";
 import { RulesPage } from "./RulesPage";
 import { Setup } from "./Setup";
@@ -34,12 +39,24 @@ export function App() {
     setPlays(next);
     savePlays(next);
   };
+  const [match, setMatch] = useState(loadMatch);
+  const changeMatch = (next: Match | null) => {
+    setMatch(next);
+    saveMatch(next);
+  };
+  const [results, setResults] = useState(loadResults);
+  const changeResults = (next: Result[]) => {
+    setResults(next);
+    saveResults(next);
+  };
   const [entries, setEntries] = useState<Entry[]>([]);
   useEffect(() => {
     loadEntries()
       .then((d) => setEntries(d.songs))
       .catch(() => {});
   }, []);
+  /** Change à chaque chanson d'un match. */
+  const [round, setRound] = useState(0);
   const { tv, toggle } = useTv();
   const { page, go, replace, tweak, back, backWith } = useNav();
   // Chansons parmi lesquelles on tire au hasard.
@@ -82,6 +99,7 @@ export function App() {
     update(next.songs);
     changePlays(next.plays);
     changeRules(next.rules);
+    changeResults(next.matches);
   };
 
   const today = plan(plays, entries, { count: rules.reviewCount, fresh: rules.reviewNew }, Date.now());
@@ -102,6 +120,27 @@ export function App() {
   };
   const nextItem = page.view === "song" && page.aim ? today.due.find((i) => i.aim.hash !== page.aim?.hash) : undefined;
 
+  const onTab = (tab: Tab) => {
+    if (tab === page.view) return scrollTo(0, 0);
+    go(tab === "list" ? { view: "list", filters: filters ?? FILTERS } : { view: tab });
+  };
+  const tab = tabOf(page);
+
+  const board = (
+    <MatchPage
+      match={match}
+      results={results}
+      entries={entries}
+      onMatch={changeMatch}
+      onResults={changeResults}
+      onSing={(next) => {
+        changeMatch(next);
+        setRound(round + 1);
+        go({ view: "match", singing: true });
+      }}
+    />
+  );
+
   const list = filters && (
     <div hidden={page.view !== "list"}>
       <Catalogue
@@ -111,19 +150,20 @@ export function App() {
         onPick={open}
         onFind={(song) => go({ view: "find", song })}
         onDraw={drawSong}
-        onBack={back}
       />
     </div>
   );
 
   return (
     <>
+      {tab && <Tabs current={tab} onTab={onTab} />}
       {list}
       {page.view === "home" && (
         <Home
           songs={songs}
           due={today.due.length + today.fresh.length}
-          unsaved={unsaved(plays)}
+          unsaved={unsaved([...plays, ...results])}
+          running={!!match}
           onGo={(view) => go({ view })}
           onList={() => go({ view: "list", filters: filters ?? FILTERS })}
           onOpen={open}
@@ -174,10 +214,34 @@ export function App() {
                 settings,
               });
           }}
-          onBack={back}
         />
       )}
-      {page.view === "backup" && <BackupPage saved={{ songs, plays, rules }} onRestore={restore} onBack={back} />}
+      {page.view === "backup" && (
+        <BackupPage saved={{ songs, plays, rules, matches: results }} onRestore={restore} onBack={back} />
+      )}
+      {page.view === "more" && <MorePage onGo={(view) => go({ view })} />}
+      {page.view === "match" &&
+        (page.singing && match && entries.length > 0 ? (
+          <MatchSong
+            // Une chanson remplacée ou lancée repart de zéro ; un résultat noté, non.
+            key={round}
+            match={match}
+            entries={entries}
+            songs={songs}
+            rules={rules}
+            tv={tv}
+            onTv={toggle}
+            onMatch={changeMatch}
+            onSwap={(song) => {
+              changeMatch(swapSong(match, entries, song));
+              setRound(round + 1);
+            }}
+            onBack={back}
+            board={board}
+          />
+        ) : (
+          board
+        ))}
       {page.view === "song" && (
         <SongScreen
           key={page.id + (page.aim ? aimText(page.aim) : "")}
@@ -214,15 +278,17 @@ export function App() {
 type HomeProps = {
   songs: Song[];
   onList: () => void;
-  onGo: (view: "rules" | "review" | "stats" | "backup") => void;
+  onGo: (view: "review" | "backup" | "match") => void;
   /** Chansons à réviser aujourd'hui, et parties jouées depuis le dernier export. */
   due: number;
   unsaved: number;
+  /** Un match est en cours. */
+  running: boolean;
   onOpen: (id: string, song?: Wanted) => void;
   onRemove: (s: Song) => void;
 };
 
-function Home({ songs, due, unsaved, onList, onGo, onOpen, onRemove }: HomeProps) {
+function Home({ songs, due, unsaved, running, onList, onGo, onOpen, onRemove }: HomeProps) {
   const openSong = (s: Song) => onOpen(s.videoId, { title: s.title, artist: s.artist });
   return (
     <main className="home">
@@ -232,11 +298,7 @@ function Home({ songs, due, unsaved, onList, onGo, onOpen, onRemove }: HomeProps
         Chansons de l'émission
       </button>
       <button onClick={() => onGo("review")}>Révision du jour{due > 0 && ` (${due})`}</button>
-      <div className="tabs">
-        <button onClick={() => onGo("stats")}>Progrès</button>
-        <button onClick={() => onGo("backup")}>Sauvegarde</button>
-      </div>
-      <button onClick={() => onGo("rules")}>Règles de coupure</button>
+      <button onClick={() => onGo("match")}>{running ? "Reprendre le match" : "Match à plusieurs"}</button>
       {unsaved >= REMIND && (
         <p className="warning">
           <strong>{unsaved} parties ne sont pas sauvegardées.</strong> Elles ne sont que dans ce navigateur, qui peut

@@ -6,6 +6,7 @@ type Props = { saved: Saved; onRestore: (saved: Saved) => void; onBack: () => vo
 const count = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 const songs = (n: number) => count(n, "chanson", "chansons");
 const games = (n: number) => count(n, "partie", "parties");
+const matches = (n: number) => count(n, "match", "matchs");
 const day = (date: string | number) => new Date(date).toLocaleDateString("fr-FR", { dateStyle: "long" });
 
 /** Exporter et retrouver ce que l'application garde sur l'appareil. */
@@ -14,7 +15,7 @@ export function BackupPage({ saved, onRestore, onBack }: Props) {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [exported, setExported] = useState(lastExport);
-  const fresh = unsaved(saved.plays, exported);
+  const fresh = unsaved([...saved.plays, ...saved.matches], exported);
   const pasted = saved.songs.filter((s) => s.pasted).length;
 
   const name = `a-vous-de-chanter-${new Date().toLocaleDateString("sv")}`;
@@ -76,7 +77,7 @@ export function BackupPage({ saved, onRestore, onBack }: Props) {
         faire de la place. Exportez-les régulièrement.
       </p>
       <p>
-        Sur cet appareil : {songs(saved.songs.length)} et {games(saved.plays.length)}.{" "}
+        Sur cet appareil : {songs(saved.songs.length)}, {games(saved.plays.length)} et {matches(saved.matches.length)}.{" "}
         {exported ? `Dernier export le ${day(exported)}` : "Aucun export pour l'instant"}
         {fresh > 0 && `, ${games(fresh)} à sauvegarder`}.
       </p>
@@ -87,7 +88,7 @@ export function BackupPage({ saved, onRestore, onBack }: Props) {
       )}
       <button onClick={download}>Télécharger ma sauvegarde</button>
       <small>
-        Le fichier contient vos chansons, calages, scores, parties et réglages. Il ne contient ni paroles,
+        Le fichier contient vos chansons, calages, scores, parties, matchs et réglages. Il ne contient ni paroles,
         retéléchargées à la première ouverture de chaque chanson, ni votre clé YouTube.
         {pasted > 0 && ` Les paroles collées à la main (${songs(pasted)}) seront donc à recoller.`}
       </small>
@@ -109,10 +110,12 @@ export function BackupPage({ saved, onRestore, onBack }: Props) {
           <strong>
             Sauvegarde{other.date && ` du ${day(other.date)}`} : {songs(other.songs.length)},{" "}
             {games(other.plays.length)}
+            {other.matches.length > 0 && `, ${matches(other.matches.length)}`}
             {change.rules > 0 && `, ${count(change.rules, "règle modifiée", "règles modifiées")}`}
           </strong>
           <p>
             Réunir ajoute {songs(change.newSongs)} et {games(change.newPlays)}
+            {change.newMatches > 0 && `, ainsi que ${matches(change.newMatches)}`}
             {change.newSyncs > 0 &&
               `, et reprend ${count(change.newSyncs, "calage plus récent", "calages plus récents")}`}
             . Rien n'est perdu.
@@ -122,8 +125,8 @@ export function BackupPage({ saved, onRestore, onBack }: Props) {
           </button>
           <p>
             Remplacer efface d'abord tout ce qui est sur cet appareil
-            {change.lostSongs + change.lostPlays > 0
-              ? `, dont ${songs(change.lostSongs)} et ${games(change.lostPlays)} absentes de la sauvegarde.`
+            {change.lostSongs + change.lostPlays + change.lostMatches > 0
+              ? `, dont ${songs(change.lostSongs)}, ${games(change.lostPlays)} et ${matches(change.lostMatches)} qui ne sont pas dans la sauvegarde.`
               : "."}
           </p>
           <button onClick={() => restore(other, "Vos données viennent maintenant de la sauvegarde.")}>

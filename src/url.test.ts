@@ -14,6 +14,9 @@ const pages: Target[] = [
   { view: "review" },
   { view: "stats" },
   { view: "backup" },
+  { view: "more" },
+  { view: "match", singing: false },
+  { view: "match", singing: true },
   {
     view: "song",
     id: "abcdefghij_",

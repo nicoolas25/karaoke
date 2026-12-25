@@ -107,7 +107,7 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
 
   return (
     <section className="lyrics">
-      <Karaoke lines={lines} time={time} isHidden={(i) => hidden.includes(i)} />
+      <Karaoke lines={lines} time={time} hiddenFrom={(i) => (hidden.includes(i) ? 0 : undefined)} />
       <div className="row">
         <label className="check">
           <input type="checkbox" checked={secret} onChange={(e) => setSecret(e.target.checked)} />

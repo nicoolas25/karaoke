@@ -23,17 +23,24 @@ export const Words = ({ line }: { line?: Line }) => {
   });
 };
 
-type Props = { lines: Line[]; time: number; isHidden?: (i: number) => boolean };
+type Props = {
+  lines: Line[];
+  time: number;
+  /** Premier mot caché d'une ligne, 0 pour la cacher en entier. */
+  hiddenFrom?: (i: number) => number | undefined;
+};
 
-/** Ligne en cours et ligne suivante. Une ligne cachée montre un tiret par mot. */
-export function Karaoke({ lines, time, isHidden = () => false }: Props) {
+/** Ligne en cours et ligne suivante. Un mot caché laisse un tiret. */
+export function Karaoke({ lines, time, hiddenFrom = () => undefined }: Props) {
   const now = lines.findLastIndex((l) => l.t <= time);
-  const content = (i: number) =>
-    isHidden(i) ? (
-      toWords(lines[i].text).map((_, k) => <i key={k} className="dash" />)
-    ) : (
-      <span>{lines[i]?.text ? <Words line={lines[i]} /> : i === now && "♪"}</span>
-    );
+  const content = (i: number) => {
+    const from = hiddenFrom(i);
+    if (from !== undefined)
+      return toWords(lines[i].text).map((w, k) =>
+        k < from ? <span key={k}>{w}</span> : <i key={k} className="dash" />,
+      );
+    return <span>{lines[i]?.text ? <Words line={lines[i]} /> : i === now && "♪"}</span>;
+  };
   return (
     <div className="bars">
       <p className={lines[now]?.text ? "bar now" : "bar"}>{content(now)}</p>

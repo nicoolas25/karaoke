@@ -1,6 +1,6 @@
-import { loadEntries } from "./entries";
+import { loadEntries, type Entry } from "./entries";
 import { parseLrc } from "./game";
-import { findKnown, type Track, type Wanted } from "./lyrics";
+import { byDuration, findKnown, type Track, type Wanted } from "./lyrics";
 import { printOf, samePrint, type Print, type Song } from "./songs";
 import type { Line } from "./text";
 import { withShowLyrics } from "./wiki";
@@ -25,6 +25,27 @@ export async function withLines(song: Song): Promise<Song | null> {
   const full = { ...song, lines, print: undefined };
   // Tout de suite, pour que le texte ne change pas en cours de partie. Wiki en panne : on réessaiera.
   return withShowLyrics(full).catch(() => full);
+}
+
+/** Chanson de la liste prête à chanter sans calage à la main ; null si ses paroles ne vont pas avec la vidéo. */
+export async function prepare(entry: Entry, owned?: Song): Promise<Song | null> {
+  if (owned?.lines.length) return owned;
+  const known = owned ? await withLines(owned) : await fromSite(entry.video!, entry);
+  if (known) return known;
+  const { title, artist, video, duration = 0 } = entry;
+  const { tracks } = await findKnown(entry);
+  const [track] = byDuration(tracks, duration);
+  if (!track?.duration || Math.abs(track.duration - duration) > 4) return null;
+  const song = {
+    videoId: video!,
+    title,
+    artist,
+    best: 0,
+    offset: 0,
+    lines: parseLrc(track.syncedLyrics!),
+    track: track.id,
+  };
+  return withShowLyrics(song).catch(() => song);
 }
 
 /** Chanson dont le site connaît déjà le calage. */
