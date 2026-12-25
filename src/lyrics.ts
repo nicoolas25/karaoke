@@ -1,7 +1,7 @@
 import { normalize } from "./text";
 
 /** Chanson choisie dans la liste, avant de connaître sa vidéo. */
-export type Wanted = { title: string; artist: string; video?: string; duration?: number };
+export type Wanted = { title: string; artist: string; video?: string; duration?: number; unsynced?: boolean };
 
 export type Track = {
   id: number;

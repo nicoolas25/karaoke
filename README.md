@@ -9,7 +9,7 @@ Karaoké d'entraînement : la musique (YouTube) et les paroles (LRCLIB) s'arrêt
 
 La liste des chansons et leur nombre de passages viennent du [wiki Fandom NOPLP](https://n-oubliez-pas-les-paroles.fandom.com/fr/) (CC BY-SA), via [noplp-stats](https://github.com/MickaelFontes/noplp-stats). `catalogue.json` en est dérivé et reste sous CC BY-SA.
 
-`data/videos.json` associe une vidéo YouTube (et sa durée) aux chansons de la liste. Pour en ajouter une : `"titre|artiste": ["identifiant", secondes]`.
+`data/videos.json` associe une vidéo YouTube (et sa durée) aux chansons de la liste. Pour en ajouter une : `"titre|artiste": ["identifiant", secondes]`, suivi de `true` si les paroles sont à caler à la main.
 
 Par défaut, le texte affiché et corrigé est celui de l'émission, lu page par page sur le wiki par le navigateur, puis posé sur les temps de LRCLIB (`src/align.ts`).
 

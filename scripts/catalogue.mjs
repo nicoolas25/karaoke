@@ -8,7 +8,7 @@ const RECENT_YEARS = 2;
 const parseRow = (row) =>
   [...row.matchAll(/(?:^|,)(?:"((?:[^"]|"")*)"|([^,]*))/g)].map((m) => m[1]?.replaceAll('""', '"') ?? m[2]);
 
-// « titre|artiste » → [identifiant YouTube, durée en secondes]
+// « titre|artiste » → [identifiant YouTube, durée en secondes, true si les paroles restent à caler]
 const videos = JSON.parse(await readFile("data/videos.json", "utf8"));
 
 const res = await fetch(SOURCE);
@@ -17,8 +17,8 @@ const [header, ...rows] = (await res.text()).trim().split(/\r?\n/).map(parseRow)
 if (header.slice(0, 4).join() !== "name,singer,date,category") throw new Error(`Format inattendu : ${header}`);
 
 const videoOf = (title, artist) => {
-  const [video, duration] = videos[`${title}|${artist}`] ?? [];
-  return video && { video, duration };
+  const [video, duration, unsynced] = videos[`${title}|${artist}`] ?? [];
+  return video && { video, duration, unsynced };
 };
 
 const updated = rows.reduce((max, [, , date]) => (date > max ? date : max), "");

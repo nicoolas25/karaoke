@@ -7,14 +7,19 @@ import { normalize } from "./text";
 /** Passages dans chaque liste : [depuis toujours, depuis 2 ans]. */
 type Entry = Wanted & { classic: [number, number]; same: [number, number] };
 type Data = { updated: string; songs: Entry[] };
-type Props = { songs: Song[]; onPick: (videoId: string, song: Wanted) => void; onBack: () => void };
+type Props = {
+  songs: Song[];
+  onPick: (videoId: string, song: Wanted) => void;
+  onDraw: (pool: Wanted[]) => void;
+  onBack: () => void;
+};
 
 const PAGE = 50;
 const LISTS = { classic: "Classique", same: "Même chanson" } as const;
 const PERIODS = ["Depuis toujours", "Depuis 2 ans"];
 
 /** Chansons de l'émission, les plus jouées d'abord. */
-export function Catalogue({ songs, onPick, onBack }: Props) {
+export function Catalogue({ songs, onPick, onDraw, onBack }: Props) {
   const [data, setData] = useState<Data>();
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
@@ -44,6 +49,12 @@ export function Catalogue({ songs, onPick, onBack }: Props) {
   const found = (data?.songs ?? [])
     .filter((e) => e[list][period] > 0 && normalize(e.title + e.artist).includes(normalize(query)))
     .sort((a, b) => b[list][period] - a[list][period] || b[list][0] - a[list][0]);
+
+  // Au hasard : seulement les chansons jouables tout de suite.
+  const ready = found.flatMap((e) => {
+    const song = owned(e);
+    return song ? [{ ...e, video: song.videoId }] : e.video && !e.unsynced ? [e] : [];
+  });
 
   return (
     <main className="home">
@@ -85,6 +96,9 @@ export function Catalogue({ songs, onPick, onBack }: Props) {
         ))}
       </div>
       {error && <p className="error">{error}</p>}
+      <button className="main" disabled={!ready.length} onClick={() => onDraw(ready)}>
+        Tirer une chanson au hasard
+      </button>
       {data && (
         <p>
           {found.length} chansons, dont {found.filter((e) => e.video).length} prêtes à jouer. Pour les autres, en

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { draw } from "./draw";
 import { FindVideo } from "./FindVideo";
 import { Game } from "./Game";
 import { Catalogue } from "./Catalogue";
@@ -16,9 +17,17 @@ export function App() {
   const [wanted, setWanted] = useState<Wanted>();
   const [replacing, setReplacing] = useState(false);
 
-  const open = (id: string, song?: Wanted) => {
+  // Chansons parmi lesquelles la chanson ouverte a été tirée au hasard.
+  const [pool, setPool] = useState<Wanted[] | null>(null);
+
+  const open = (id: string, song?: Wanted, from: Wanted[] | null = null) => {
+    setPool(from);
     setWanted(song);
     setCurrent(id);
+  };
+  const drawSong = (from: Wanted[]) => {
+    const song = draw(from, (s) => `${s.title}|${s.artist}`);
+    open(song.video!, song, from);
   };
   const update = (next: Song[]) => {
     setSongs(next);
@@ -40,7 +49,7 @@ export function App() {
         onFound={(id) => {
           setReplacing(false);
           if (id === current) return;
-          open(id, song.title ? { title: song.title, artist: song.artist } : undefined);
+          open(id, song.title ? { title: song.title, artist: song.artist } : undefined, pool);
         }}
       />
     );
@@ -54,11 +63,12 @@ export function App() {
         song={songs.find((s) => s.videoId === current)}
         onSave={save}
         onReplace={() => setReplacing(true)}
+        onRedraw={pool ? () => drawSong(pool) : undefined}
         onBack={() => setCurrent(null)}
       />
     );
 
-  if (browsing) return <Catalogue songs={songs} onPick={open} onBack={() => setBrowsing(false)} />;
+  if (browsing) return <Catalogue songs={songs} onPick={open} onDraw={drawSong} onBack={() => setBrowsing(false)} />;
 
   return (
     <main className="home">
@@ -130,10 +140,11 @@ type ScreenProps = {
   song?: Song;
   onSave: (s: Song) => void;
   onReplace: () => void;
+  onRedraw?: () => void;
   onBack: () => void;
 };
 
-function SongScreen({ id, wanted, song, onSave, onReplace, onBack }: ScreenProps) {
+function SongScreen({ id, wanted, song, onSave, onReplace, onRedraw, onBack }: ScreenProps) {
   const yt = useYouTube(id);
   const [editing, setEditing] = useState(!song);
 
@@ -166,6 +177,11 @@ function SongScreen({ id, wanted, song, onSave, onReplace, onBack }: ScreenProps
         </button>
       </nav>
       <div className="player" ref={yt.host} />
+      {onRedraw && (
+        <button className="quiet" onClick={onRedraw}>
+          Tirer une autre chanson
+        </button>
+      )}
       {yt.error && <p className="error">{yt.error}</p>}
       {song && !editing ? (
         <Game song={song} yt={yt} onSave={onSave} />
