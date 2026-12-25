@@ -33,7 +33,8 @@ export function Catalogue({ songs, filters, onFilter, onPick, onFind, onDraw, on
   };
 
   useEffect(() => {
-    fetch("catalogue.json")
+    // Le navigateur garde les fichiers 10 minutes : on vérifie que la liste va bien avec cette version du code.
+    fetch("catalogue.json", { cache: "no-cache" })
       .then((r) => r.json())
       .then(setData)
       .catch(() => setError("La liste ne se charge pas. Vérifiez votre connexion."));
