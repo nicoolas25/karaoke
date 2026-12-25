@@ -1,185 +1,218 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { aimLine } from "./aim";
 import { Karaoke, Words } from "./Bars";
 import type { Play } from "./history";
 import { useRecorder, useReplay, wantsRecord } from "./recorder";
-import { pace, sungLength } from "./rhythm";
+import { syllables } from "./rhythm";
 import type { Song } from "./songs";
 import { toWords, type Line } from "./text";
+import { lineStarts, volumes } from "./voice";
 import type { useYouTube } from "./youtube";
 
 const isSung = (l: Line) => toWords(l.text).length > 0;
 export const canSingAll = (lines: Line[], shown: number) => lines.filter(isSung).length > shown;
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 type Props = {
   song: Song;
-  /** Lignes affichées avant de tout cacher. */ shown: number;
+  /** Lignes affichées avant de tout cacher. */
+  shown: number;
   yt: ReturnType<typeof useYouTube>;
   onPlay: (play: Omit<Play, "song" | "video">) => void;
   onBack: () => void;
 };
 
-/** Toute la chanson de mémoire : chaque ligne cachée se révèle une fois chantée, on touche celles qu'on a ratées. */
+/** Toute la chanson de mémoire : la vidéo donne le départ puis s'arrête, on chante la suite seul et on relève ses erreurs. */
 export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
   const { lines, offset } = song;
-  const rate = pace(lines);
   const hidden = lines.flatMap((l, i) => (isSung(l) ? [i] : [])).slice(shown);
-  const start = lines[hidden[0]].t;
-  // Le débit est estimé : on laisse de la marge pour ne pas souffler la réponse.
-  const end = (i: number) =>
-    lines[i].t + Math.min(sungLength(lines, i, rate) * 1.6, (lines[i + 1]?.t ?? Infinity) - lines[i].t);
+  // Coupe juste avant la première ligne cachée : le chanteur ne doit pas la souffler.
+  const cut = lines[hidden[0]].t + offset - 0.3;
 
+  const [step, setStep] = useState<"intro" | "sing" | "where" | "done">("intro");
+  /** Dernière ligne chantée. */
+  const [last, setLast] = useState(hidden.at(-1)!);
   const [missed, setMissed] = useState(new Set<number>());
-  const [secret, setSecret] = useState(false);
-  const [done, setDone] = useState(false);
   // Après un retour au début, YouTube renvoie un instant l'ancienne position.
   const [armed, setArmed] = useState(false);
-  const time = armed ? yt.time - offset : 0;
-  const heard = hidden.filter((i) => end(i) <= time);
+  const sung = hidden.filter((i) => i <= last);
 
   const [record] = useState(wantsRecord);
-  const recorder = useRecorder(yt);
-  // La voix arrive un peu après la musique, surtout avec des écouteurs sans fil : on déborde sur la suite.
-  const spans = new Map<number, [from: number, to: number]>(
-    hidden.map((i) => {
-      const next = lines.find((l, n) => n > i && isSung(l))?.t ?? Infinity;
-      return [i, [lines[i].t + offset - 0.2, Math.min(next, end(i) + 1) + offset + 0.4]];
-    }),
+  const recorder = useRecorder();
+  const { take } = recorder;
+  const replay = useReplay(take);
+  const levels = useMemo(() => take && volumes(take.sound.getChannelData(0), take.sound.sampleRate), [take]);
+  // Sans la vidéo, rien ne dit quand chaque ligne a été chantée : c'est une estimation.
+  const starts = useMemo(
+    () =>
+      levels &&
+      lineStarts(
+        levels,
+        sung.map((i) => syllables(lines[i].text)),
+      ),
+    [levels, last],
   );
-  const replay = useReplay(recorder.take, spans);
 
   const play = async () => {
     if (!yt.ready) return;
     replay.stop();
+    setStep("intro");
     setMissed(new Set());
-    setDone(false);
     setArmed(false);
     if (record) {
       yt.player.current?.pauseVideo();
-      if (!(await recorder.start())) return;
+      if (!(await recorder.ask())) return;
     }
-    yt.player.current?.seekTo(0, true);
+    // Une longue introduction ne sert à rien : on part juste avant la première ligne.
+    yt.player.current?.seekTo(Math.max(0, lines.find(isSung)!.t + offset - 5), true);
     yt.player.current?.playVideo();
   };
   useEffect(() => void play(), [yt.ready]);
   useEffect(() => () => yt.player.current?.pauseVideo(), []);
   useEffect(() => {
-    if (yt.playing && yt.time - offset < start) setArmed(true);
+    if (step !== "intro" || !yt.playing) return;
+    if (yt.time < cut) return setArmed(true);
+    if (!armed) return;
+    yt.player.current?.pauseVideo();
+    recorder.start();
+    setStep("sing");
   }, [yt.playing, yt.time]);
-  useEffect(() => {
-    if (heard.length === hidden.length) setDone(true);
-  }, [heard.length]);
-  useEffect(() => {
-    if (done) recorder.stop();
-  }, [done]);
 
   // Le bilan s'enregistre à la fin, puis se corrige à chaque ligne touchée.
   const date = useRef(0);
   useEffect(() => {
-    if (!done) date.current = 0;
-    if (!done || !heard.length) return;
-    date.current ||= Date.now();
-    const wrong = heard.filter((i) => missed.has(i));
-    onPlay({
-      date: date.current,
-      right: heard.length - wrong.length,
-      total: heard.length,
-      whole: { from: heard[0], to: heard.at(-1)!, missed: wrong.map((i) => aimLine(lines, i)) },
-    });
-  }, [done, missed]);
+    if (step !== "done") date.current = 0;
+    else {
+      date.current ||= Date.now();
+      const wrong = sung.filter((i) => missed.has(i));
+      onPlay({
+        date: date.current,
+        right: sung.length - wrong.length,
+        total: sung.length,
+        whole: { from: sung[0], to: last, missed: wrong.map((i) => aimLine(lines, i)) },
+      });
+    }
+  }, [step, missed]);
 
+  const finish = (line: number) => {
+    setLast(line);
+    setStep("done");
+  };
   const toggle = (i: number) => {
     const next = new Set(missed);
     if (!next.delete(i)) next.add(i);
     setMissed(next);
   };
-  const listen = (indexes: number[]) => {
-    yt.player.current?.pauseVideo();
-    if (replay.line !== undefined && (indexes.length > 1 || indexes[0] === replay.line)) replay.stop();
-    else replay.play(indexes);
-  };
-  const list = (indexes: number[]) => (
-    <ol className="sync check-lines">
-      {indexes.map((i) => (
-        <li key={i}>
-          <button aria-pressed={missed.has(i)} onClick={() => toggle(i)}>
-            <Words line={lines[i]} />
-          </button>
-          {done && replay.has(i) && (
-            <button
-              className={replay.line === i ? "main" : ""}
-              aria-label={`${replay.line === i ? "Arrêter" : "Réécouter"} : ${lines[i].text}`}
-              onClick={() => listen([i])}
-            >
-              {replay.line === i ? "■" : "▶"}
-            </button>
-          )}
-        </li>
-      ))}
-    </ol>
-  );
 
-  if (done) {
-    const good = heard.filter((i) => !missed.has(i)).length;
+  if (step === "intro")
     return (
       <section className="lyrics">
-        <h2 role="status">
-          {heard.length
-            ? `${good} lignes sur ${heard.length}, soit ${Math.round((100 * good) / heard.length)} %`
-            : "Aucune ligne chantée"}
-        </h2>
-        <div className="row">
-          <button className="main" onClick={play}>
-            Recommencer
-          </button>
-          <button onClick={onBack}>Changer les réglages</button>
-        </div>
-        {recorder.state === "decoding" && <p role="status">Préparation de la réécoute…</p>}
-        {recorder.state === "silent" && (
-          <p className="error">
-            Le micro n'a rien enregistré. Une autre application l'utilise peut-être, ou vos écouteurs n'en ont pas.
-          </p>
+        {recorder.state === "asking" && <p role="status">Autorisez le micro pour commencer.</p>}
+        {recorder.state === "refused" && (
+          <p className="error">Le micro n'est pas accessible : vous chanterez sans enregistrement.</p>
         )}
-        {recorder.take && (
-          <button onClick={() => listen(heard)}>
-            {replay.line === undefined ? "▶ Tout réécouter" : "■ Arrêter la réécoute"}
-          </button>
-        )}
-        {heard.length > 0 && (
-          <p>{recorder.take && "Réécoutez une ligne avec ▶. "}Touchez les paroles des lignes ratées.</p>
-        )}
-        {list(heard)}
+        <Karaoke
+          lines={lines}
+          time={armed ? yt.time - offset : 0}
+          hiddenFrom={(i) => (hidden.includes(i) ? 0 : undefined)}
+        />
+        <p>La vidéo va s'arrêter : vous chanterez la suite sans elle.</p>
       </section>
     );
-  }
 
-  return (
-    <section className="lyrics">
-      {recorder.state === "asking" && <p role="status">Autorisez le micro pour commencer.</p>}
-      {recorder.state === "refused" && (
-        <p className="error">Le micro n'est pas accessible : la chanson continue sans enregistrement.</p>
-      )}
-      <Karaoke lines={lines} time={time} hiddenFrom={(i) => (hidden.includes(i) ? 0 : undefined)} />
-      <div className="row">
-        <label className="check">
-          <input type="checkbox" checked={secret} onChange={(e) => setSecret(e.target.checked)} />
-          Tout cacher jusqu'à la fin
-        </label>
-        {recorder.state === "on" && <span className="recording">Enregistrement</span>}
+  if (step === "sing")
+    return (
+      <section className="lyrics">
+        <h2 role="status">À vous, jusqu'à la fin !</h2>
+        <p>Chantez la suite de mémoire, à votre rythme. N'attendez pas les passages sans paroles.</p>
+        {recorder.state === "on" && <p className="recording">Enregistrement</p>}
         <button
+          className="main"
           onClick={() => {
+            // La vidéo a pu être relancée à la main.
             yt.player.current?.pauseVideo();
-            setDone(true);
+            recorder.stop();
+            setStep("where");
           }}
         >
-          Terminer
+          J'ai fini
         </button>
+        <button onClick={play}>Recommencer</button>
+      </section>
+    );
+
+  if (step === "where")
+    return (
+      <section className="lyrics">
+        <h2>Jusqu'où avez-vous chanté ?</h2>
+        <button className="main" onClick={() => finish(hidden.at(-1)!)}>
+          Jusqu'à la fin
+        </button>
+        <p>Sinon, touchez la dernière ligne que vous avez chantée.</p>
+        <ol className="sync check-lines">
+          {hidden.map((i) => (
+            <li key={i}>
+              <button onClick={() => finish(i)}>
+                <Words line={lines[i]} />
+              </button>
+            </li>
+          ))}
+        </ol>
+      </section>
+    );
+
+  const good = sung.filter((i) => !missed.has(i)).length;
+  const now = replay.playing && starts ? sung[starts.findLastIndex((t) => t <= replay.at + 0.3)] : undefined;
+  const listen = (from: number) => {
+    yt.player.current?.pauseVideo();
+    replay.play(from);
+  };
+  return (
+    <section className="lyrics">
+      <h2 role="status">{`${good} lignes sur ${sung.length}, soit ${Math.round((100 * good) / sung.length)} %`}</h2>
+      <div className="row">
+        <button className="main" onClick={play}>
+          Recommencer
+        </button>
+        <button onClick={onBack}>Changer les réglages</button>
       </div>
-      {!secret && heard.length > 0 && (
-        <>
-          <p>Touchez une ligne si vous l'avez ratée.</p>
-          {list(heard.slice(-3).reverse())}
-        </>
+      {recorder.state === "decoding" && <p role="status">Préparation de la réécoute…</p>}
+      {recorder.state === "silent" && (
+        <p className="error">Le micro n'a rien enregistré. Une autre application l'utilise peut-être.</p>
+      )}
+      <p>
+        Touchez les paroles des lignes ratées.
+        {take && " ▶ vous amène à peu près au début d'une ligne ; ajustez avec −5 s et +5 s."}
+      </p>
+      <ol className="sync check-lines">
+        {sung.map((i, n) => (
+          <li key={i}>
+            <button className={i === now ? "now" : ""} aria-pressed={missed.has(i)} onClick={() => toggle(i)}>
+              <Words line={lines[i]} />
+            </button>
+            {starts && (
+              <button aria-label={`Réécouter à partir de : ${lines[i].text}`} onClick={() => listen(starts[n] - 0.5)}>
+                ▶
+              </button>
+            )}
+          </li>
+        ))}
+      </ol>
+      {take && (
+        <div className="replay" role="group" aria-label="Réécoute">
+          <button aria-label="Reculer de 5 secondes" onClick={() => listen(replay.at - 5)}>
+            −5 s
+          </button>
+          <button className="main" onClick={() => (replay.playing ? replay.stop() : listen(replay.at))}>
+            {replay.playing ? "■ Pause" : "▶ Écouter"}
+          </button>
+          <button aria-label="Avancer de 5 secondes" onClick={() => listen(replay.at + 5)}>
+            +5 s
+          </button>
+          <small>
+            {clock(replay.at)} / {clock(take.sound.duration)}
+          </small>
+        </div>
       )}
     </section>
   );

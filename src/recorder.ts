@@ -1,6 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { addMark, locate, type Mark } from "./marks";
-import type { useYouTube } from "./youtube";
 
 const KEY = "enregistrer";
 export const canRecord = () => !!navigator.mediaDevices?.getUserMedia && !!window.MediaRecorder;
@@ -13,37 +11,30 @@ const RATE = 24000;
 /** Voix enregistrée, gardée en mémoire seulement : elle disparaît avec la page. */
 export type Take = {
   sound: AudioBuffer;
-  marks: Mark[];
-  /** Pour ramener une voix faible à un volume normal. */ gain: number;
+  /** Pour ramener une voix faible à un volume normal. */
+  gain: number;
 };
+type State = "off" | "asking" | "waiting" | "on" | "refused" | "decoding" | "silent" | "ready";
 
-type Session = {
-  recorder: MediaRecorder;
-  chunks: Blob[];
-  marks: Mark[];
-  /** Secondes enregistrées avant la dernière pause, et instant de la reprise. */
-  past: number;
-  since: number;
-};
-type State = "off" | "asking" | "on" | "refused" | "decoding" | "silent" | "ready";
+const free = (stream: MediaStream) => stream.getTracks().forEach((t) => t.stop());
 
-/** Enregistre le micro tant que la vidéo joue, et retient où en était la vidéo. */
-export function useRecorder(yt: ReturnType<typeof useYouTube>) {
+/** Enregistre le micro, demandé avant la chanson et mis en route quand la vidéo s'arrête. */
+export function useRecorder() {
   const [state, setState] = useState<State>("off");
   const [take, setTake] = useState<Take | null>(null);
-  const live = useRef<Session | null>(null);
+  const live = useRef<MediaRecorder | null>(null);
+  const alive = useRef(true);
+  /** Numéro de la dernière demande : une plus ancienne est abandonnée. */
+  const asked = useRef(0);
 
   const release = () => {
-    const recorder = live.current?.recorder;
+    const recorder = live.current;
     live.current = null;
     if (!recorder) return;
     recorder.onstop = null;
     if (recorder.state !== "inactive") recorder.stop();
-    recorder.stream.getTracks().forEach((t) => t.stop());
+    free(recorder.stream);
   };
-  const alive = useRef(true);
-  /** Numéro de la dernière demande : une plus ancienne est abandonnée. */
-  const asked = useRef(0);
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -52,8 +43,8 @@ export function useRecorder(yt: ReturnType<typeof useYouTube>) {
     };
   }, []);
 
-  /** Demande le micro ; la chanson continue sans lui s'il est refusé. Rend false si l'écran a changé entre-temps. */
-  const start = async (): Promise<boolean> => {
+  /** Demande le micro ; on chante sans lui s'il est refusé. Rend false si l'écran a changé entre-temps. */
+  const ask = async (): Promise<boolean> => {
     release();
     setTake(null);
     setState("asking");
@@ -64,58 +55,36 @@ export function useRecorder(yt: ReturnType<typeof useYouTube>) {
       const audio = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
       const stream = await navigator.mediaDevices.getUserMedia({ audio });
       if (!current()) {
-        stream.getTracks().forEach((t) => t.stop());
+        free(stream);
         return false;
       }
-      const recorder = new MediaRecorder(stream, { audioBitsPerSecond: 64000 });
-      const session: Session = { recorder, chunks: [], marks: [], past: 0, since: 0 };
-      recorder.ondataavailable = (e) => session.chunks.push(e.data);
-      recorder.onstart = recorder.onresume = () => (session.since = performance.now());
-      recorder.onpause = () => {
-        session.past += (performance.now() - session.since) / 1000;
-        session.since = 0;
-      };
-      live.current = session;
-      setState("on");
+      live.current = new MediaRecorder(stream, { audioBitsPerSecond: 64000 });
+      setState("waiting");
     } catch {
       if (current()) setState("refused");
     }
     return current();
   };
 
-  // L'enregistrement suit la vidéo : une pause ou un chargement le met en pause aussi.
-  useEffect(() => {
-    const recorder = live.current?.recorder;
-    if (state !== "on" || !recorder) return;
-    if (yt.playing && recorder.state === "inactive") recorder.start();
-    else if (yt.playing && recorder.state === "paused") recorder.resume();
-    else if (!yt.playing && recorder.state === "recording") recorder.pause();
-  }, [state, yt.playing]);
-  useEffect(() => {
-    const session = live.current;
-    if (!session?.since || session.recorder.state !== "recording") return;
-    addMark(session.marks, { rec: session.past + (performance.now() - session.since) / 1000, video: yt.time });
-  }, [yt.time]);
+  const start = () => {
+    if (live.current?.state !== "inactive") return;
+    live.current.start();
+    setState("on");
+  };
 
   /** Coupe le micro et prépare la réécoute. */
   const stop = () => {
-    const session = live.current;
-    if (!session) return;
-    const { recorder, marks, chunks } = session;
-    if (recorder.state === "inactive") {
-      release();
-      return setState("off");
-    }
+    const recorder = live.current;
+    if (recorder?.state !== "recording") return release();
     setState("decoding");
-    recorder.onstop = async () => {
+    recorder.ondataavailable = async ({ data }) => {
       release();
       try {
-        const data = await new Blob(chunks, { type: recorder.mimeType }).arrayBuffer();
-        const sound = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(data);
+        const sound = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await data.arrayBuffer());
         const peak = sound.getChannelData(0).reduce((max, v) => Math.max(max, Math.abs(v)), 0);
         if (!alive.current) return;
         if (peak < 0.003) return setState("silent");
-        setTake({ sound, marks, gain: Math.min(12, 0.9 / peak) });
+        setTake({ sound, gain: Math.min(12, 0.9 / peak) });
         setState("ready");
       } catch {
         if (alive.current) setState("silent");
@@ -123,14 +92,14 @@ export function useRecorder(yt: ReturnType<typeof useYouTube>) {
     };
     recorder.stop();
   };
-  return { state, take, start, stop };
+  return { state, take, ask, start, stop };
 }
 
-/** Réécoute par lignes : `spans` donne le début et la fin de chacune dans la vidéo. */
-export function useReplay(take: Take | null, spans: Map<number, [from: number, to: number]>) {
-  /** Ligne qu'on entend. */
-  const [line, setLine] = useState<number>();
-  const now = useRef<{ context: AudioContext; source?: AudioBufferSourceNode } | null>(null);
+/** Lecture de l'enregistrement, à partir de n'importe quel instant. */
+export function useReplay(take: Take | null) {
+  const [at, setAt] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const now = useRef<{ context: AudioContext; source?: AudioBufferSourceNode; zero: number } | null>(null);
 
   const stop = () => {
     const source = now.current?.source;
@@ -139,37 +108,43 @@ export function useReplay(take: Take | null, spans: Map<number, [from: number, t
       source.stop();
       now.current!.source = undefined;
     }
-    setLine(undefined);
+    setPlaying(false);
   };
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    setAt(0);
+    setPlaying(false);
+    return () => {
       now.current?.context.close();
       now.current = null;
-    },
-    [take],
-  );
+    };
+  }, [take]);
+  useEffect(() => {
+    if (!playing) return;
+    const timer = setInterval(() => now.current && setAt(now.current.context.currentTime - now.current.zero), 100);
+    return () => clearInterval(timer);
+  }, [playing]);
 
-  const placeOf = (i: number) => {
-    const span = spans.get(i);
-    return take && span ? locate(take.marks, take.sound.duration, ...span) : null;
-  };
-  /** Joue les lignes à la suite. */
-  const play = (lines: number[]) => {
+  const play = (from: number) => {
+    if (!take) return;
     stop();
-    const [first, ...rest] = lines.filter(placeOf);
-    if (first === undefined || !take) return;
-    const { context } = (now.current ??= { context: new AudioContext() });
+    const start = Math.max(0, Math.min(from, take.sound.duration - 0.1));
+    now.current ??= { context: new AudioContext(), zero: 0 };
+    const { context } = now.current;
     void context.resume();
-    const [from, to] = placeOf(first)!;
     const source = context.createBufferSource();
     const volume = context.createGain();
     source.buffer = take.sound;
     volume.gain.value = take.gain;
     source.connect(volume).connect(context.destination);
-    source.onended = () => (rest.length ? play(rest) : stop());
-    source.start(0, from, Math.max(0.1, to - from));
+    source.onended = () => {
+      stop();
+      setAt(0);
+    };
+    source.start(0, start);
     now.current.source = source;
-    setLine(first);
+    now.current.zero = context.currentTime - start;
+    setAt(start);
+    setPlaying(true);
   };
-  return { line, play, stop, has: (i: number) => !!placeOf(i) };
+  return { at, playing, play, stop };
 }

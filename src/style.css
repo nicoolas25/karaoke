@@ -288,7 +288,6 @@ nav:has(.display) > button { display: none; }
   .tv .stage .lyrics form p { white-space: nowrap; }
   .tv .stage .lyrics form .row { grid-column: 1 / -1; }
   .tv .stage .lyrics h2 { font-size: 6vh; }
-  .tv .stage .lyrics:not(:has(h2)) .check-lines { grid-template-columns: repeat(3, 1fr); }
   .tv .stage .check-lines button { height: 100%; font-size: max(17px, 2.6vh); }
 
   /* Paroles d'abord, sur toute la hauteur ; une petite vidéo et les boutons sont dessous. */
@@ -354,7 +353,6 @@ nav:has(.display) > button { display: none; }
   .tv[data-layout="video"] .stage > .player { grid-area: 1 / 1; }
   .tv[data-layout="video"] .stage > nav { grid-area: 2 / 1; flex-flow: row wrap; }
   .tv[data-layout="video"] .stage > button { grid-area: 3 / 1; }
-  .tv[data-layout="video"] .stage .lyrics:not(:has(h2)) .check-lines { grid-template-columns: 1fr; gap: 3px; }
   .tv[data-layout="video"] .stage .check-lines button { font-size: 14px; }
 }
 .mini:not([data-layout="video"]) i { order: 1; }
@@ -510,3 +508,6 @@ details > .tabs, details > .add { margin-top: 6px; }
 @media (max-height: 640px) and (min-width: 701px) {
   .sing { position: sticky; bottom: 0; z-index: 2; }
 }
+.replay { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 1; display: grid; grid-template-columns: auto 1fr auto; gap: 6px; padding: 8px; border-radius: 12px; background: var(--night); }
+.replay small { grid-column: 1 / -1; text-align: center; }
+.phone:not(.tv) .replay { bottom: calc(84px + env(safe-area-inset-bottom)); }

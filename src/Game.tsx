@@ -153,10 +153,7 @@ export function Game({
             <span>
               M'enregistrer pour me réécouter ensuite
               {record && (
-                <small>
-                  Mettez des écouteurs, sinon le micro entend aussi la chanson. L'enregistrement reste sur cet appareil
-                  et s'efface quand vous quittez la chanson.
-                </small>
+                <small>L'enregistrement reste sur cet appareil et s'efface quand vous quittez la chanson.</small>
               )}
             </span>
           </label>
