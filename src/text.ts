@@ -1,8 +1,11 @@
+/** `count` mots à partir du mot `from`, et ce que chante le disque à leur place (rien si vide). */
+export type Version = { from: number; count: number; lrc: string };
+
 export type Line = {
   t: number;
   text: string;
-  /** Indices des mots de l'émission qui diffèrent des paroles synchronisées. */
-  diff?: number[];
+  /** Mots de l'émission qui diffèrent des paroles synchronisées. */
+  versions?: Version[];
   /** Paroles synchronisées, quand elles diffèrent. */
   lrc?: string;
 };

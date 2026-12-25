@@ -1,4 +1,4 @@
-import { normalize, type Line } from "./text";
+import { normalize, type Line, type Version } from "./text";
 
 type Token = { key: string; line: number; word: number };
 
@@ -44,6 +44,31 @@ function pair(a: Token[], b: Token[]): number[] {
 /** En dessous, ce n'est sans doute pas la même version de la chanson. */
 const MIN_MATCH = 0.6;
 
+/** Mot de l'émission dans une ligne : indices des mots du disque reconnus, et s'il en diffère. */
+type Word = { text: string; heard: number[]; differs: boolean };
+
+/** Regroupe les mots voisins qui diffèrent, avec les mots du disque compris entre les mots sûrs qui les entourent. */
+function versions(words: Word[], synced: string): Version[] {
+  const sung = synced.split(/\s+/);
+  const found: Version[] = [];
+  words.forEach((w, from) => {
+    if (!w.differs || words[from - 1]?.differs) return;
+    const next = words.findIndex((other, i) => i > from && !other.differs);
+    const count = (next < 0 ? words.length : next) - from;
+    const start = from ? Math.max(...words[from - 1].heard) + 1 : 0;
+    const end = next < 0 ? sung.length : Math.min(...words[next].heard);
+    found.push({
+      from,
+      count,
+      lrc: sung
+        .slice(start, end)
+        .join(" ")
+        .replace(/^[\s,;:.]+|[\s,;:.]+$/g, ""),
+    });
+  });
+  return found;
+}
+
 /**
  * Pose le texte de l'émission sur les temps des paroles synchronisées.
  * Une ligne sans équivalent garde son texte. Renvoie null si les deux textes se ressemblent trop peu.
@@ -57,7 +82,7 @@ export function align(synced: Line[], show: string[]): Line[] | null {
   const same = found.map((i, j) => i >= 0 && a[i].key === b[j].key);
   if (same.filter(Boolean).length < a.length * MIN_MATCH) return null;
 
-  const lines = synced.map(() => ({ words: [] as string[], diff: new Set<number>(), same: 0, last: "" }));
+  const lines = synced.map(() => ({ words: [] as Word[], same: 0, last: "" }));
   b.forEach((t, j) => {
     // Un mot qui diffère reste entre les mots reconnus de sa ligne, avant et après lui.
     const sure = (k: number) => same[k] && b[k].line === t.line;
@@ -75,20 +100,21 @@ export function align(synced: Line[], show: string[]): Line[] | null {
     if (line.last !== id) {
       // Un mot à cheval sur deux lignes reste entier sur la première.
       if (current && lines[current - 1].last === id) return;
-      line.words.push(written.replace(/^\(/, ""));
+      line.words.push({ text: written.replace(/^\(/, ""), heard: [], differs: false });
       line.last = id;
     }
-    if (same[j]) line.same++;
-    else line.diff.add(line.words.length - 1);
+    const word = line.words.at(-1)!;
+    if (same[j]) {
+      line.same++;
+      if (a[found[j]].line === current) word.heard.push(a[found[j]].word);
+    } else word.differs = true;
   });
 
   return synced.map(({ t, text }, i) => {
     const size = a.filter((token) => token.line === i).length;
-    const { words, diff, same } = lines[i];
+    const { words, same } = lines[i];
     if (same < size / 2 || !size) return { t, text };
-    const missing = same < size;
-    return diff.size || missing
-      ? { t, text: words.join(" "), diff: [...diff], lrc: text }
-      : { t, text: words.join(" ") };
+    const line = { t, text: words.map((w) => w.text).join(" ") };
+    return same < size || words.some((w) => w.differs) ? { ...line, versions: versions(words, text), lrc: text } : line;
   });
 }

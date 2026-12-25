@@ -149,7 +149,7 @@ function SongScreen({ id, wanted, song, onSave, onReplace, onRedraw, onBack }: S
   const [editing, setEditing] = useState(!song);
 
   // Après chaque calage, on cherche le texte de l'émission. En cas de panne, on réessaiera à la prochaine ouverture.
-  const pending = song && !song.asked ? song : null;
+  const pending = song && (!song.asked || song.lines.some((l) => l.lrc && !l.versions)) ? song : null;
   useEffect(() => {
     if (!pending) return;
     let alive = true;

@@ -126,7 +126,7 @@ export function Game({ song: saved, yt, onSave }: Props) {
         {saved.wiki && !saved.plain && (
           <small>
             Texte du <a href={wikiUrl(saved.wiki)}>wiki de l'émission</a>. Les mots <mark>soulignés</mark> diffèrent du
-            disque.
+            disque, dont la version s'affiche au-dessus.
           </small>
         )}
         <label className="check">
@@ -239,7 +239,11 @@ export function Game({ song: saved, yt, onSave }: Props) {
   }
 
   const visible = lines.slice(0, gap.line);
-  if (before) visible.push({ ...lines[gap.line], text: before });
+  if (before) {
+    // Une différence à cheval sur la coupure dévoilerait la suite.
+    const versions = lines[gap.line].versions?.filter((v) => v.from + v.count <= gap.from);
+    visible.push({ ...lines[gap.line], text: before, versions });
+  }
   return (
     <section className="lyrics">
       <Karaoke lines={visible} time={time} />
