@@ -59,6 +59,12 @@ for (const s of unknown) {
 const list = [...songs.values()]
   .filter((s) => s.classic[0] + s.same[0])
   .sort((a, b) => a.page.localeCompare(b.page, "fr"));
+// Dernière chanson chantée, pour repérer sur le site une liste qui n'avance plus.
+const last = all
+  .filter((r) => r.date === updated)
+  .flatMap((r) => r.links.map(resolve))
+  .findLast((page) => songs.has(page));
+
 // Garde-fous : si le wiki change encore de format, rien n'est écrit et les données précédentes restent.
 const recent = all.filter((r) => r.date > new Date(Date.parse(today) - 60 * 864e5).toISOString().slice(0, 10));
 if (recent.length < 50) throw new Error(`Seulement ${recent.length} manches en 60 jours : format du wiki changé ?`);
@@ -67,7 +73,7 @@ if (list.length < old.length * 0.98) throw new Error(`Seulement ${list.length} c
 
 await writeFile(
   "data/songs.json",
-  `{ "updated": "${updated}", "songs": [\n${list.map((s) => JSON.stringify(s)).join(",\n")}\n] }\n`,
+  `{ "imported": "${today}", "updated": "${updated}", "last": ${JSON.stringify(last)}, "songs": [\n${list.map((s) => JSON.stringify(s)).join(",\n")}\n] }\n`,
 );
 console.log(
   `${list.length} chansons, jusqu'au ${updated} ; nouvelles : ${unknown.length} ; pages introuvables : ${[...missing].join(", ") || "aucune"}`,

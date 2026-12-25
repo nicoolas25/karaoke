@@ -17,7 +17,14 @@ export type Entry = Wanted & {
   /** La vidéo dure autant que les paroles, à une seconde près. */
   exact?: boolean;
 };
-export type Data = { updated: string; songs: Entry[] };
+export type Data = {
+  /** Dernière lecture réussie du wiki. */
+  imported: string;
+  /** Émission la plus récente de la liste, et une chanson chantée ce jour-là. */
+  updated: string;
+  last?: string;
+  songs: Entry[];
+};
 /** Thèmes proposés dans l'émission, et leurs paires de chansons (« titre|artiste »). */
 export type Themes = [name: string, pairs: [string, string][]][];
 

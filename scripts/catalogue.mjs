@@ -2,7 +2,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 
 const read = async (name) => JSON.parse(await readFile(`data/${name}.json`, "utf8"));
-const { updated, songs } = await read("songs");
+const { imported, updated, last, songs } = await read("songs");
 // « titre|artiste » → [identifiant YouTube, durée en secondes ou null, true si les paroles restent à caler]
 const videos = await read("videos");
 // « titre|artiste » → [vidéo, décalage, empreinte des paroles, identifiant LRCLIB] : calages faits à la main (scripts/calages.mjs)
@@ -62,6 +62,9 @@ for (const [name, pairs] of Object.entries(await read("themes"))) {
 }
 
 await mkdir("public", { recursive: true });
-await writeFile("public/catalogue.json", JSON.stringify({ updated, songs: catalogue }));
+await writeFile(
+  "public/catalogue.json",
+  JSON.stringify({ imported, updated, last: last?.replace(/\s*\([^)]*\)$/, ""), songs: catalogue }),
+);
 await writeFile("public/themes.json", JSON.stringify(themes));
 console.log(`${catalogue.length} chansons et ${Object.keys(themes).length} thèmes, jusqu'au ${updated}`);

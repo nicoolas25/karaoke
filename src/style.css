@@ -440,3 +440,8 @@ details > .tabs, details > .add { margin-top: 6px; }
   .tv .sync-step .sync { grid-template-columns: 1fr 1fr; }
   .tv .sync-step .sync button { height: 100%; }
 }
+
+.state { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; }
+.state dt { opacity: 0.8; }
+.state dd { margin: 0; text-align: right; }
+.state small { display: block; }
