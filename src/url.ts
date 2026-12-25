@@ -50,6 +50,7 @@ export type Target =
   | { view: "stats" }
   | { view: "backup" }
   | { view: "more" }
+  | { view: "display" }
   /** Match à plusieurs : le tableau, ou la chanson en cours. */
   | { view: "match"; singing?: boolean }
   | SongPage;
@@ -73,7 +74,14 @@ export const SETTINGS: Settings = { size: 5, moment: "Au hasard", passage: "tous
 
 const LISTS = { classic: "classique", same: "meme-chanson" };
 const STEPS = { edit: "calage", play: "jeu", whole: "entiere" };
-const PAGES = { review: "revision", stats: "statistiques", backup: "sauvegarde", more: "plus", match: "match" };
+const PAGES = {
+  review: "revision",
+  stats: "statistiques",
+  backup: "sauvegarde",
+  more: "plus",
+  display: "affichage",
+  match: "match",
+};
 const MOMENTS = { "Au hasard": "", Début: "debut", Milieu: "milieu", Fin: "fin" };
 const PASSAGES = { tous: "", refrain: "refrain", couplet: "couplet", piege: "piege" };
 

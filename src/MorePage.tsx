@@ -1,4 +1,4 @@
-type Props = { onGo: (view: "backup" | "rules") => void };
+type Props = { onGo: (view: "backup" | "display" | "rules") => void };
 
 /** Réglages et sauvegarde. */
 export const MorePage = ({ onGo }: Props) => (
@@ -7,6 +7,10 @@ export const MorePage = ({ onGo }: Props) => (
     <button className="card" onClick={() => onGo("backup")}>
       <strong>Sauvegarde</strong>
       <small>Exporter ou retrouver vos chansons, scores, matchs et calages.</small>
+    </button>
+    <button className="card" onClick={() => onGo("display")}>
+      <strong>Plein écran</strong>
+      <small>Pour une télé ou un téléphone : place de la vidéo et taille des paroles.</small>
     </button>
     <button className="card" onClick={() => onGo("rules")}>
       <strong>Règles de coupure</strong>

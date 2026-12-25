@@ -87,7 +87,7 @@ export function SameSong({ song, holes, yt, player, goal, onDone }: Props) {
 
   const done = count(passed);
   return (
-    <section className="lyrics">
+    <section className="lyrics same">
       <div className="theme">
         {player}
         <b>{done}</b>

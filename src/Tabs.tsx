@@ -20,7 +20,7 @@ export const tabOf = (page: Target): Tab | null => {
   if (page.view === "song" || (page.view === "match" && page.singing)) return null;
   if (page.view === "review") return "home";
   if (page.view === "find") return "list";
-  if (page.view === "rules" || page.view === "backup") return "more";
+  if (page.view === "rules" || page.view === "display" || page.view === "backup") return "more";
   return page.view;
 };
 

@@ -22,7 +22,8 @@ import { prepare } from "./restore";
 import type { Rules } from "./rules";
 import { SameSong } from "./SameSong";
 import { keyOf, type Song } from "./songs";
-import { canFill } from "./tv";
+import type { Tv } from "./tv";
+import { TvButtons } from "./TvControls";
 import { useYouTube } from "./youtube";
 
 type Props = {
@@ -30,8 +31,7 @@ type Props = {
   entries: Entry[];
   songs: Song[];
   rules: Rules;
-  tv: boolean;
-  onTv: () => void;
+  tv: Tv;
   onMatch: (match: Match) => void;
   /** La chanson ne marche pas : une autre la remplace. */
   onSwap: (song: string) => void;
@@ -57,7 +57,7 @@ export function MatchSong({ board, ...props }: Props & { board: ReactNode }) {
 }
 
 function Singing(props: Props & { start: Match; entry: Entry }) {
-  const { start, entry, songs, tv, onTv, onSwap, onBack } = props;
+  const { start, entry, songs, tv, onSwap, onBack } = props;
   const key = keyOf(entry);
   const owned = songs.find((s) => keyOf(s) === key);
   const id = owned?.videoId ?? entry.video!;
@@ -94,11 +94,7 @@ function Singing(props: Props & { start: Match; entry: Entry }) {
             Remplacer la chanson
           </button>
         )}
-        {canFill() && (
-          <button className="quiet" onClick={onTv}>
-            {tv ? "Quitter le plein écran" : "Plein écran"}
-          </button>
-        )}
+        <TvButtons tv={tv} />
       </nav>
       <div className="player" ref={yt.host} />
       {yt.error && <p className="error">{yt.error}</p>}
@@ -151,7 +147,7 @@ function Theme({ start, song, yt, rules, tv, onMatch, onSwap, onBack }: TaskProp
       points={points}
       hint={false}
       aloud
-      tv={tv}
+      tv={tv.on}
       onResult={({ won }) => onMatch(endTurn(start, won))}
       title={({ won }) => (won ? `${points} points pour ${player} !` : `Pas de points pour ${player}.`)}
       why={`${theme}, ${gap.words.length} mots manquants.`}
@@ -215,7 +211,7 @@ function Final({ start, song, yt, rules, tv, onMatch, onSwap, onBack }: TaskProp
       hint={!hint}
       hintLabel="Initiales (une seule fois)"
       aloud
-      tv={tv}
+      tv={tv.on}
       onResult={({ won, hint }) => change(endLevel(match, won, hint))}
       title={({ won }) => (won ? `${player} a ${euros(gain)} !` : `Perdu : ${player} repart sans rien.`)}
       why={

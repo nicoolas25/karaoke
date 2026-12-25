@@ -26,7 +26,13 @@ const play = (date: number): Play => ({
   total: 3,
   aim: { line: 1, from: 0, size: 3, hash: "abc" },
 });
-const saved = (songs: Song[], plays: Play[] = [], rules = RULES): Saved => ({ songs, plays, rules, matches: [] });
+const saved = (songs: Song[], plays: Play[] = [], rules = RULES): Saved => ({
+  songs,
+  plays,
+  rules,
+  matches: [],
+  display: { layout: "small", zoom: 120 },
+});
 
 test("la sauvegarde ne contient aucune parole et redonne tout le reste", () => {
   const text = toFile(saved([song("a", { offset: 1.5, best: 40, saved: 5 })], [play(1)], { ...RULES, lead: 1 }));
@@ -34,6 +40,7 @@ test("la sauvegarde ne contient aucune parole et redonne tout le reste", () => {
   const back = fromFile(text);
   expect(back.songs[0]).toMatchObject({ title: "a", offset: 1.5, best: 40, saved: 5, lines: [], print: [2, 10, 14] });
   expect(back.plays).toEqual([play(1)]);
+  expect(back.display).toEqual({ layout: "small", zoom: 120 });
   expect(back.rules).toEqual({ ...RULES, lead: 1 });
 });
 
@@ -42,7 +49,11 @@ test("un fichier non valable est refusé, et ses éléments abîmés ignorés", 
   const file = JSON.parse(toFile(saved([song("a")], [play(1)])));
   expect(() => fromFile(JSON.stringify({ ...file, version: 9 }))).toThrow(/récente/);
   const messy = { ...file, songs: [...file.songs, null, { videoId: "<b>" }], plays: [...file.plays, 3, { date: 1 }] };
-  expect(fromFile(JSON.stringify({ ...messy, rules: null }))).toMatchObject({ plays: [play(1)], rules: RULES });
+  expect(fromFile(JSON.stringify({ ...messy, rules: null, display: { layout: "x", zoom: 9999 } }))).toMatchObject({
+    plays: [play(1)],
+    rules: RULES,
+    display: { zoom: 150 },
+  });
   expect(fromFile(JSON.stringify(messy)).songs).toHaveLength(1);
 });
 

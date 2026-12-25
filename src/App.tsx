@@ -22,7 +22,9 @@ import { RulesPage } from "./RulesPage";
 import { Setup } from "./Setup";
 import { keyOf, loadSongs, saveSongs, type Song } from "./songs";
 import { useNav } from "./nav";
-import { canFill, useTv } from "./tv";
+import { useTv, type Tv } from "./tv";
+import { TvButtons } from "./TvControls";
+import { DisplayPage } from "./DisplayPage";
 import { aimText, FILTERS, SETTINGS, type Settings, type Step } from "./url";
 import { withShowLyrics } from "./wiki";
 import { useYouTube, videoId } from "./youtube";
@@ -57,7 +59,7 @@ export function App() {
   }, []);
   /** Change à chaque chanson d'un match. */
   const [round, setRound] = useState(0);
-  const { tv, toggle } = useTv();
+  const tv = useTv();
   const { page, go, replace, tweak, back, backWith } = useNav();
   // Chansons parmi lesquelles on tire au hasard.
   const [pool, setPool] = useState<Wanted[] | null>(null);
@@ -100,6 +102,7 @@ export function App() {
     changePlays(next.plays);
     changeRules(next.rules);
     changeResults(next.matches);
+    tv.setDisplay(next.display);
   };
 
   const today = plan(plays, entries, { count: rules.reviewCount, fresh: rules.reviewNew }, Date.now());
@@ -217,8 +220,13 @@ export function App() {
         />
       )}
       {page.view === "backup" && (
-        <BackupPage saved={{ songs, plays, rules, matches: results }} onRestore={restore} onBack={back} />
+        <BackupPage
+          saved={{ songs, plays, rules, matches: results, display: tv.display }}
+          onRestore={restore}
+          onBack={back}
+        />
       )}
+      {page.view === "display" && <DisplayPage tv={tv} onBack={back} />}
       {page.view === "more" && <MorePage onGo={(view) => go({ view })} />}
       {page.view === "match" &&
         (page.singing && match && entries.length > 0 ? (
@@ -230,7 +238,6 @@ export function App() {
             songs={songs}
             rules={rules}
             tv={tv}
-            onTv={toggle}
             onMatch={changeMatch}
             onSwap={(song) => {
               changeMatch(swapSong(match, entries, song));
@@ -258,7 +265,6 @@ export function App() {
           onSave={save}
           aim={page.aim}
           tv={tv}
-          onTv={toggle}
           onNext={nextItem && (() => openItem(nextItem, replace))}
           onPlay={(play) => {
             const song = songs.find((s) => s.videoId === page.id);
@@ -371,8 +377,7 @@ type ScreenProps = {
   onSave: (s: Song) => void;
   onPlay: (play: Omit<Play, "song" | "video">) => void;
   aim?: Aim;
-  tv: boolean;
-  onTv: () => void;
+  tv: Tv;
   onNext?: () => void;
   onReplace: (song: Wanted) => void;
   onRedraw?: () => void;
@@ -393,7 +398,6 @@ function SongScreen({
   onPlay,
   aim,
   tv,
-  onTv,
   onNext,
   onReplace,
   onRedraw,
@@ -444,11 +448,7 @@ function SongScreen({
         <button className="quiet" onClick={() => onReplace(song ?? wanted ?? { title: "", artist: "" })}>
           Autre vidéo
         </button>
-        {canFill() && (
-          <button className="quiet" onClick={onTv}>
-            {tv ? "Quitter le plein écran" : "Plein écran"}
-          </button>
-        )}
+        <TvButtons tv={tv} />
       </nav>
       <div className="player" ref={yt.host} />
       {onRedraw && (
@@ -472,7 +472,7 @@ function SongScreen({
           onSave={onSave}
           onPlay={onPlay}
           aim={aim}
-          tv={tv}
+          tv={tv.on}
           onNext={onNext}
           onBack={onBack}
         />

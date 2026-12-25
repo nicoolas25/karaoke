@@ -15,6 +15,7 @@ const pages: Target[] = [
   { view: "stats" },
   { view: "backup" },
   { view: "more" },
+  { view: "display" },
   { view: "match", singing: false },
   { view: "match", singing: true },
   {

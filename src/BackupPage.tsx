@@ -111,7 +111,7 @@ export function BackupPage({ saved, onRestore, onBack }: Props) {
             Sauvegarde{other.date && ` du ${day(other.date)}`} : {songs(other.songs.length)},{" "}
             {games(other.plays.length)}
             {other.matches.length > 0 && `, ${matches(other.matches.length)}`}
-            {change.rules > 0 && `, ${count(change.rules, "règle modifiée", "règles modifiées")}`}
+            {change.rules > 0 && `, ${count(change.rules, "réglage modifié", "réglages modifiés")}`}
           </strong>
           <p>
             Réunir ajoute {songs(change.newSongs)} et {games(change.newPlays)}

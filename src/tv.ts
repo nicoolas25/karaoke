@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { moveFocus } from "./arrows";
+import { layoutOf, loadDisplay, saveDisplay, ZOOM, zoomTo, type Display } from "./display";
 
 /** iPhone ne sait pas mettre une page en plein écran. */
 export const canFill = () => document.fullscreenEnabled;
@@ -6,6 +8,35 @@ export const canFill = () => document.fullscreenEnabled;
 /** Mode télé : plein écran, en paysage, écran toujours allumé. Le bouton « retour » d'Android en sort aussi. */
 export function useTv() {
   const [tv, setTv] = useState(!!document.fullscreenElement);
+  const [display, setDisplay] = useState(loadDisplay);
+  const changeDisplay = (next: Display) => {
+    setDisplay(next);
+    saveDisplay(next);
+  };
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.layout = layoutOf(display);
+    root.style.setProperty("--zoom", String(display.zoom / 100));
+  }, [display]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      // Hors plein écran, les flèches gardent leur rôle, sauf pour qui navigue déjà au clavier.
+      if ((tv || document.activeElement?.matches("button:focus-visible")) && moveFocus(e.key)) e.preventDefault();
+      // Les flèches ne changent plus la valeur d'une liste : Entrée l'ouvre.
+      if (tv && e.key === "Enter" && document.activeElement instanceof HTMLSelectElement) {
+        e.preventDefault();
+        document.activeElement.showPicker?.();
+      }
+      const typing = document.activeElement instanceof HTMLInputElement;
+      if (tv && !typing && /^[-+=]$/.test(e.key))
+        changeDisplay(zoomTo(display, display.zoom + (e.key === "-" ? -ZOOM.step : ZOOM.step)));
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [tv, display]);
 
   useEffect(() => {
     const sync = () => setTv(!!document.fullscreenElement);
@@ -42,5 +73,7 @@ export function useTv() {
     const orientation = screen.orientation as ScreenOrientation & { lock?: (to: string) => Promise<void> };
     await orientation.lock?.("landscape").catch(() => {});
   };
-  return { tv, toggle: () => void toggle().catch(() => {}) };
+  return { on: tv, toggle: () => void toggle().catch(() => {}), display, setDisplay: changeDisplay };
 }
+
+export type Tv = ReturnType<typeof useTv>;

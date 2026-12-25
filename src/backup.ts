@@ -1,16 +1,17 @@
+import { isSet, readDisplay, type Display } from "./display";
 import { mergePlays, readPlays, type Play } from "./history";
 import { mergeResults, readResults, type Result } from "./match";
 import { changed, readRules, type Rules } from "./rules";
 import { keyOf, lighten, printOf, samePrint, type Print, type Song } from "./songs";
 
 /** Tout ce que l'application garde sur l'appareil, sauf la clé YouTube. */
-export type Saved = { songs: Song[]; plays: Play[]; rules: Rules; matches: Result[] };
+export type Saved = { songs: Song[]; plays: Play[]; rules: Rules; matches: Result[]; display: Display };
 
 const APP = "a-vous-de-chanter";
 const VERSION = 1;
 
 /** Fichier de sauvegarde, sans aucune parole : il peut circuler. */
-export const toFile = ({ songs, plays, rules, matches }: Saved, now = new Date()) =>
+export const toFile = ({ songs, plays, rules, matches, display }: Saved, now = new Date()) =>
   JSON.stringify({
     app: APP,
     version: VERSION,
@@ -21,6 +22,7 @@ export const toFile = ({ songs, plays, rules, matches }: Saved, now = new Date()
     }),
     plays,
     matches,
+    display,
     rules: Object.fromEntries(changed(rules).map((key) => [key, rules[key]])),
   });
 
@@ -66,6 +68,7 @@ export function fromFile(text: string): Saved & { date: string } {
     songs: file.songs.flatMap(readSong),
     plays: readPlays(file.plays),
     matches: readResults(file.matches),
+    display: readDisplay(file.display),
     rules: readRules(file.rules && typeof file.rules === "object" ? file.rules : {}),
   };
 }
@@ -89,6 +92,7 @@ export function merge(own: Saved, other: Saved): Saved {
     songs: [...mine, ...other.songs.filter((s) => !find(own.songs, s))],
     plays: mergePlays(own.plays, other.plays),
     matches: mergeResults(own.matches, other.matches),
+    display: isSet(own.display) ? own.display : other.display,
     // Mes règles modifiées l'emportent.
     rules: { ...other.rules, ...Object.fromEntries(changed(own.rules).map((key) => [key, own.rules[key]])) },
   };
@@ -107,7 +111,7 @@ export function compare(own: Saved, other: Saved) {
       .length,
     lostSongs: own.songs.filter((s) => !names.has(keyOf(s)) && !names.has(s.videoId)).length,
     lostPlays: merged.plays.length - other.plays.length,
-    rules: changed(other.rules).length,
+    rules: changed(other.rules).length + (isSet(other.display) ? 1 : 0),
   };
 }
 
