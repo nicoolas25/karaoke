@@ -12,16 +12,51 @@ test("parseLrc trie, gère les horodatages multiples et l'offset", () => {
   ]);
 });
 
-test("pickGap donne toujours le bon nombre de mots", () => {
-  const lines = parseLrc(Array.from({ length: 20 }, (_, i) => `[00:${10 + i}.00]Le chat numéro ${i} dort`).join("\n"));
-  for (let r = 0; r < 1; r += 0.05) {
-    const gap = pickGap(lines, 9, "Milieu", "tous", () => r)!;
-    expect(gap.words).toHaveLength(9);
-    expect(gap.spans).toBe(2);
-    expect(gap.line).toBeGreaterThanOrEqual(7);
-    expect(gap.line).toBeLessThan(14);
-  }
+const poem = `Le vent se lève sur la colline
+Un berger compte ses moutons blancs
+La rivière emporte mon vieux chapeau
+Personne ne sait où il ira
+Un renard dort sous le grand chêne
+La neige couvre déjà le toit
+Mon voisin répare une horloge
+Demain nous partirons vers la mer`
+  .split("\n")
+  .map((text, i) => ({ t: 10 + 4 * i, text }));
+const draws = Array.from({ length: 20 }, (_, i) => i / 20);
+
+test("pickGap donne le bon nombre de mots et finit avec une ligne", () => {
+  for (const size of [1, 4, 9])
+    for (const r of draws) {
+      const gap = pickGap(poem, size, "Milieu", "tous", { random: () => r })!;
+      expect(gap.words).toHaveLength(size);
+      expect(poem[gap.line + gap.spans - 1].text.endsWith(gap.words.join(" ").split(" ").at(-1)!)).toBe(true);
+      expect(gap.line).toBeGreaterThanOrEqual(2);
+      expect(gap.line).toBeLessThan(6);
+      expect(gap.t).toBeGreaterThanOrEqual(poem[gap.line].t);
+      expect(gap.t).toBeLessThan(poem[gap.line].t + 4);
+    }
   expect(pickGap([], 2, "Fin")).toBeNull();
+});
+
+test("les passages de l'émission passent d'abord, puis ceux qui n'ont pas été joués", () => {
+  const asked = ["emporte mon vieux", "rien a voir"];
+  for (const r of draws) {
+    const gap = pickGap(poem, 3, "Au hasard", "tous", { asked, random: () => r })!;
+    expect(gap).toMatchObject({ words: ["emporte", "mon", "vieux"], line: 2, from: 2, spans: 1, asked: true });
+    const next = pickGap(poem, 3, "Au hasard", "tous", { asked, played: new Set([2]), random: () => r })!;
+    expect(next.asked).toBe(false);
+    expect(next.line + next.spans - 1).not.toBe(2);
+  }
+});
+
+test("jamais de paroles déjà chantées", () => {
+  const twice = [...poem, ...poem.map((l) => ({ ...l, t: l.t + 40 }))];
+  for (const r of draws) {
+    // Rien de neuf à la fin : on prend au plus près.
+    const gap = pickGap(twice, 4, "Fin", "tous", { random: () => r })!;
+    expect(gap.line).toBeLessThan(8);
+    expect(gap.line).toBeGreaterThan(5);
+  }
 });
 
 const song = `Le vent se lève sur la colline
@@ -40,15 +75,15 @@ La la la la la`
 test("analyse repère le refrain et la variante", () => {
   const [c, r] = ["couplet", "refrain"];
   expect(analyse(song)).toEqual([c, c, r, r, c, c, r, "piege", c, c]);
-  expect(pickGap(song, 3, "Au hasard", "piege")!.words).toEqual(["Sous", "la", "neige"]);
-  expect([2, 6]).toContain(pickGap(song, 3, "Au hasard", "refrain", () => 0)!.line);
+  expect(pickGap(song, 4, "Au hasard", "piege")).toBeNull();
+  expect([2, 3]).toContain(pickGap(song, 5, "Au hasard", "refrain")!.line);
 });
 
 test("les onomatopées ne sont jamais à deviner", () => {
   expect(isFiller(["La", "la", "la"])).toBe(true);
   expect(isFiller(["Danse", "danse", "danse", "danse"])).toBe(true);
   expect(isFiller(["la", "pluie"])).toBe(false);
-  for (let r = 0; r < 1; r += 0.05) expect(pickGap(song, 3, "Fin", "tous", () => r)!.line).not.toBe(9);
+  for (const r of draws) expect(pickGap(song, 3, "Fin", "tous", { random: () => r })!.line).not.toBe(9);
 });
 
 test("check ignore accents, casse et apostrophes", () => {

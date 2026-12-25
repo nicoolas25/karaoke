@@ -1,6 +1,6 @@
 import { align } from "./align";
 import type { Song } from "./songs";
-import { normalize } from "./text";
+import { normalize, toWords } from "./text";
 
 const WIKI = "https://n-oubliez-pas-les-paroles.fandom.com/fr";
 
@@ -53,6 +53,19 @@ export function parseWiki(source: string): string[] {
   });
 }
 
+/** Passages demandés dans l'émission : lignes datées de la section « Trous », sauf la « même chanson ». */
+export function parseAsked(source: string): string[] {
+  const text = source.match(/^==\s*Trous\s*==\s*$([\s\S]*?)(?=^==[^=]|(?![\s\S]))/im)?.[1] ?? "";
+  let counted = false;
+  const found = text.split("\n").flatMap((row) => {
+    if (/^\s*=/.test(row)) counted = /\d\s*(points|€)/i.test(row);
+    if (!counted || !/^\s*\*.*\(\d\d\/\d\d\/\d{4}/.test(row)) return [];
+    const words = toWords(row.replace(/<[^>]*>|\([^)]*\)|\[[^\]]*\]|'{2,}|\*/g, " "));
+    return [words.map(normalize).join(" ")];
+  });
+  return [...new Set(found)];
+}
+
 /** Page du wiki d'une chanson, d'après la liste de l'émission. */
 async function findPage({ title, artist }: Song): Promise<string | null> {
   const { songs }: { songs: { title: string; artist: string; page?: string }[] } = await (
@@ -69,7 +82,7 @@ async function findPage({ title, artist }: Song): Promise<string | null> {
 /** Remplace le texte par celui de l'émission quand le wiki l'a et qu'il se cale sur les temps. */
 export async function withShowLyrics(song: Song): Promise<Song> {
   const page = await findPage(song);
-  if (!page) return { ...song, wiki: null };
+  if (!page) return { ...song, wiki: null, asked: [] };
   const params = new URLSearchParams({
     action: "query",
     prop: "revisions",
@@ -86,5 +99,6 @@ export async function withShowLyrics(song: Song): Promise<Song> {
   const source: string = (await res.json()).query.pages[0].revisions?.[0].slots.main.content ?? "";
   const synced = song.lines.map(({ t, text, lrc }) => ({ t, text: lrc ?? text }));
   const lines = align(synced, parseWiki(source));
-  return lines ? { ...song, lines, wiki: page } : { ...song, lines: synced, wiki: null };
+  const asked = parseAsked(source);
+  return lines ? { ...song, asked, lines, wiki: page } : { ...song, asked, lines: synced, wiki: null };
 }

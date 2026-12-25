@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
 import { check, MOMENTS, pickGap, POINTS_PER_WORD, type Gap, type Moment, type Passage } from "./game";
 import { toWords, type Line } from "./text";
+import { pace, sungLength } from "./rhythm";
 import { analyse } from "./structure";
 import type { Song } from "./songs";
 import { wikiUrl } from "./wiki";
@@ -31,10 +32,11 @@ export function Game({ song: saved, yt, onSave }: Props) {
   // Après un retour en arrière, YouTube renvoie un instant l'ancienne position.
   const armed = useRef(false);
   const bars = useRef<HTMLDivElement>(null);
+  const played = useRef(new Set<number>());
 
-  const { lines, offset } = song;
+  const { lines, offset, asked } = song;
   const time = yt.time - offset;
-  const cut = gap ? lines[gap.line].t - LEAD : Infinity;
+  const cut = gap ? gap.t - LEAD : Infinity;
 
   useEffect(() => {
     if (phase === "guess" && yt.playing) yt.player.current?.pauseVideo();
@@ -52,14 +54,20 @@ export function Game({ song: saved, yt, onSave }: Props) {
   };
 
   const start = () => {
-    const next = pickGap(lines, size, moment, passage);
+    let next = pickGap(lines, size, moment, passage, { asked, played: played.current });
+    if (!next) {
+      // Tout a été joué : on recommence.
+      played.current.clear();
+      next = pickGap(lines, size, moment, passage, { asked });
+    }
     if (!next) return;
+    played.current.add(next.line + next.spans - 1);
     armed.current = false;
     setGap(next);
     setAnswer("");
     setHint(false);
     setPhase("sing");
-    playFrom(short ? lines[next.line].t - SHORT_INTRO : -offset);
+    playFrom(short ? next.t - SHORT_INTRO : -offset);
   };
 
   if (phase === "choose" || !gap) {
@@ -132,6 +140,8 @@ export function Game({ song: saved, yt, onSave }: Props) {
     );
   }
 
+  // Début, déjà chanté, de la ligne coupée.
+  const before = toWords(lines[gap.line].text).slice(0, gap.from).join(" ");
   const typed = toWords(answer);
   const marks = check(gap.words, typed);
   const won = marks.every(Boolean);
@@ -147,7 +157,7 @@ export function Game({ song: saved, yt, onSave }: Props) {
       <section className="lyrics">
         {done && won && <Confetti />}
         {listening ? (
-          <Karaoke song={song} time={time} />
+          <Karaoke lines={lines} time={time} rate={pace(lines)} />
         ) : (
           <div className="bars" ref={bars}>
             <p className="bar">
@@ -156,6 +166,7 @@ export function Game({ song: saved, yt, onSave }: Props) {
               </span>
             </p>
             <label htmlFor="answer" className="bar sung" aria-label={`${gap.words.length} mots à trouver`}>
+              {before && <span className="before">{before}</span>}
               {gap.words.map((w, i) => (
                 <span key={i} className={`word ${done ? (marks[i] ? "good" : "bad") : ""}`}>
                   {done ? w : (typed[i] ?? (hint ? w.match(/[\p{L}\p{N}]/u)![0] : ""))}
@@ -167,10 +178,11 @@ export function Game({ song: saved, yt, onSave }: Props) {
         {done ? (
           <>
             <h2 role="status">{won ? `Bravo, ${gain} points !` : "Ce n'étaient pas les bonnes paroles."}</h2>
+            {gap.asked && <p>Ce passage a déjà été demandé dans l'émission.</p>}
             {onRecord && <p>Sur le disque : {onRecord}</p>}
             {!won && typed.length > 0 && <p>Votre réponse : {answer}</p>}
             <div className="row">
-              <button onClick={() => playFrom(lines[gap.line].t - 4)}>Écouter la suite</button>
+              <button onClick={() => playFrom(gap.t - 4)}>Écouter la suite</button>
               <button className="main" onClick={start}>
                 Rejouer
               </button>
@@ -220,9 +232,11 @@ export function Game({ song: saved, yt, onSave }: Props) {
     );
   }
 
+  const visible = lines.slice(0, gap.line);
+  if (before) visible.push({ ...lines[gap.line], text: before });
   return (
     <section className="lyrics">
-      <Karaoke song={song} time={time} hideFrom={gap.line} />
+      <Karaoke lines={visible} time={time} rate={pace(lines)} />
       <div className="theme">
         {song.title}
         <b aria-label={`${points} points`}>{points}</b>
@@ -255,16 +269,12 @@ const Words = ({ line }: { line?: Line }) =>
     </Fragment>
   ));
 
-/** Ligne en cours qui se remplit, et ligne suivante. Rien n'est montré à partir de `hideFrom`. */
-function Karaoke({ song, time, hideFrom = Infinity }: { song: Song; time: number; hideFrom?: number }) {
-  const { lines } = song;
-  const i = Math.min(
-    lines.findLastIndex((l) => l.t <= time),
-    hideFrom - 1,
-  );
+/** Ligne en cours qui se remplit au rythme du chant, et ligne suivante. */
+function Karaoke({ lines, time, rate }: { lines: Line[]; time: number; rate: number }) {
+  const i = lines.findLastIndex((l) => l.t <= time);
   const line = lines[i];
-  const next = i + 1 < hideFrom ? lines[i + 1] : undefined;
-  const length = line ? Math.min((lines[i + 1]?.t ?? Infinity) - line.t, 1 + toWords(line.text).length * 0.6) : 1;
+  const next = lines[i + 1];
+  const length = (line && sungLength(lines, i, rate)) || 1;
   const progress = line ? Math.min(1, (time - line.t) / length) : 0;
   return (
     <div className="bars">

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { parseWiki } from "./wiki";
+import { parseAsked, parseWiki } from "./wiki";
 
 test("lit la section Paroles du wiki", () => {
   const page = `[[Liste|Retour]]
@@ -31,3 +31,17 @@ Et rit (x 2)
 });
 
 test("page sans paroles", () => expect(parseWiki("==Vidéos==")).toEqual([]));
+
+test("lit les passages demandés, sauf la même chanson", () => {
+  const page = `==Trous==
+=== Dernières paroles données lors de la même chanson ===
+* '''Le chat''' [danse] sur le toit (01/02/2024)
+=== 50 points ===
+* L'été, sur le toit (01/02/2024) (03/04/2025 - Prime)
+* À venir
+==== 1000 € ====
+*La lune (05/06/2023)
+==Vidéos==
+* x y (05/06/2023)`;
+  expect(parseAsked(page)).toEqual(["lete sur le toit", "la lune"]);
+});

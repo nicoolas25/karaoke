@@ -180,3 +180,4 @@ summary { min-height: 44px; align-content: center; cursor: pointer; }
 .tabs { margin: 0; padding: 0; border: 0; }
 .tabs legend { padding: 0 0 6px; margin: auto; }
 mark { background: none; color: inherit; text-decoration: underline 3px var(--diff); text-underline-offset: 4px; }
+.before { color: #fff; margin-right: 6px; }

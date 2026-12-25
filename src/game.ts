@@ -1,7 +1,19 @@
+import { pace, sungLength, syllables } from "./rhythm";
 import { analyse, isFiller, type Kind } from "./structure";
 import { normalize, toWords, type Line } from "./text";
 
-export type Gap = { line: number; words: string[]; spans: number };
+export type Gap = {
+  /** Ligne où commence le passage à deviner, et nombre de mots chantés avant lui dans cette ligne. */
+  line: number;
+  from: number;
+  words: string[];
+  /** Nombre de lignes touchées. */
+  spans: number;
+  /** Instant de la coupure. */
+  t: number;
+  /** Passage déjà demandé dans l'émission. */
+  asked: boolean;
+};
 
 export const POINTS_PER_WORD = 10;
 
@@ -27,36 +39,93 @@ export function parseLrc(lrc: string): Line[] {
     .sort((a, b) => a.t - b.t);
 }
 
+type Options = {
+  /** Passages demandés dans l'émission, mots normalisés séparés par des espaces. */
+  asked?: string[];
+  /** Dernières lignes des passages déjà joués. */
+  played?: Set<number>;
+  random?: () => number;
+};
+
 /**
- * Choisit où couper : au début d'une ligne, dans la partie et le passage demandés.
- * Les entrées de refrain et les pièges, plus intéressants, sortent trois fois plus souvent.
+ * Choisit les mots à deviner. Comme dans l'émission, ils finissent avec une ligne ;
+ * ils n'ont jamais été chantés plus tôt. Les passages demandés dans l'émission passent d'abord.
  */
 export function pickGap(
   lines: Line[],
   size: number,
   moment: Moment,
   passage: Passage = "tous",
-  random = Math.random,
+  { asked = [], played = new Set(), random = Math.random }: Options = {},
 ): Gap | null {
   const kinds = analyse(lines);
-  const [from, to] = MOMENTS[moment];
-  const all: Gap[] = [];
-  lines.forEach((line, i) => {
-    // Jamais la toute première ligne : il faut un peu d'élan.
-    if (i === 0 || i < lines.length * from || i >= lines.length * to) return;
-    if (!toWords(line.text).length) return;
-    // Une simple répétition de la ligne précédente donnerait la réponse.
-    if (normalize(line.text) === normalize(lines[i - 1].text)) return;
-    const words: string[] = [];
-    let spans = 0;
-    while (words.length < size && lines[i + spans]?.text) words.push(...toWords(lines[i + spans++].text));
-    const gap = { line: i, words: words.slice(0, size), spans };
-    if (words.length < size || isFiller(gap.words)) return;
-    if (passage !== "tous" && kinds[i] !== passage) return;
-    const chorusEntry = kinds[i] === "refrain" && kinds.slice(0, i).findLast(Boolean) === "couplet";
-    all.push(...Array<Gap>(chorusEntry || kinds[i] === "piege" ? 3 : 1).fill(gap));
+  const rate = pace(lines);
+  const words = lines.flatMap((l, line) =>
+    toWords(l.text).map((text, from) => ({ text, key: normalize(text), line, from })),
+  );
+  const keys = words.map((w) => w.key);
+
+  // Où chaque paire de mots voisins est chantée pour la première fois.
+  const first = new Map<string, number>();
+  keys.forEach((key, i) => {
+    const pair = `${key} ${keys[i + 1]}`;
+    if (!first.has(pair)) first.set(pair, i);
   });
-  return all[Math.floor(random() * all.length)] ?? null;
+  const isNew = (start: number) => {
+    if (size === 1) return keys.indexOf(keys[start]) === start;
+    const heard = Array.from(
+      { length: size - 1 },
+      (_, k) => first.get(`${keys[start + k]} ${keys[start + k + 1]}`)! < start - 1,
+    );
+    return keys.slice(start, start + size).filter((_, k) => heard[k] || heard[k - 1]).length < size / 2;
+  };
+
+  const breath = (line: number) => (lines[line + 1]?.t ?? Infinity) - lines[line].t - sungLength(lines, line, rate);
+  const breaths = lines.flatMap((l, i) => (l.text ? [breath(i)] : [])).sort((a, b) => a - b);
+  const usual = breaths[breaths.length >> 1];
+
+  const all = words.flatMap((w, start) => {
+    const end = words[start + size - 1];
+    // Jamais la toute première ligne : il faut un peu d'élan.
+    if (!end || w.line === words[0].line || played.has(end.line) || !isNew(start)) return [];
+    if (passage !== "tous" && kinds[w.line] !== passage) return [];
+    const chosen = words.slice(start, start + size);
+    if (isFiller(chosen.map((c) => c.text))) return [];
+    const known = asked.includes(chosen.map((c) => c.key).join(" "));
+    if (!known && words[start + size]?.line === end.line) return [];
+    // Comme dans l'émission : plutôt sur une seule ligne, avant une respiration, ni au tout début ni vers la fin.
+    const place = (start + size) / words.length;
+    const weight =
+      (w.line === end.line ? 3 : 1) *
+      (breath(end.line) >= usual ? 3 : 1) *
+      (place < 0.08 ? 0.1 : place < 0.6 ? 1 : 0.3);
+    return [{ start, end, chosen, known, weight }];
+  });
+
+  // À défaut de passage dans la partie demandée, on prend au plus près.
+  const [from, to] = MOMENTS[moment];
+  const away = (c: (typeof all)[number]) => {
+    const place = c.chosen[0].line / lines.length;
+    return Math.max(from - place, place - to, 0);
+  };
+  const nearest = Math.min(...all.map(away));
+  const near = all.filter((c) => away(c) <= (nearest && nearest + 0.05));
+  const known = near.filter((c) => c.known);
+  const pool = known.length ? known.map((c) => ({ ...c, weight: 1 })) : near;
+
+  let draw = random() * pool.reduce((sum, c) => sum + c.weight, 0);
+  const pick = pool.find((c) => (draw -= c.weight) < 0) ?? pool.at(-1);
+  if (!pick) return null;
+  const [{ line, from: before }] = pick.chosen;
+  const part = syllables(toWords(lines[line].text).slice(0, before).join(" ")) / syllables(lines[line].text);
+  return {
+    line,
+    from: before,
+    words: pick.chosen.map((c) => c.text),
+    spans: pick.end.line - line + 1,
+    t: lines[line].t + sungLength(lines, line, rate) * part,
+    asked: pick.known,
+  };
 }
 
 export const check = (expected: string[], answer: string[]) =>
