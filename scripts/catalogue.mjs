@@ -7,6 +7,8 @@ const { updated, songs } = await read("songs");
 const videos = await read("videos");
 // « titre|artiste » → [vidéo, décalage, empreinte des paroles, identifiant LRCLIB] : calages faits à la main (scripts/calages.mjs)
 const syncs = await read("calages");
+// « titre|artiste » → [vidéo, écart en secondes entre sa durée et celle des paroles] (scripts/durees.mjs)
+const gaps = await read("ecarts");
 // « titre|artiste » → [mots, mots sans les répétitions, mots par minute]
 const stats = await read("stats");
 // page du wiki → [décennie ou null, ...types]
@@ -45,6 +47,7 @@ const catalogue = songs.map(({ page, artist, classic, same }) => {
     duration: duration ?? undefined,
     unsynced: sync ? undefined : unsynced,
     sync,
+    exact: (video && gaps[key]?.[0] === video && gaps[key][1] !== null && gaps[key][1] <= 1) || undefined,
   };
 });
 

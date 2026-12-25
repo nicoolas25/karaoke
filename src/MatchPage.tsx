@@ -20,7 +20,7 @@ import {
   type Result,
 } from "./match";
 import { euros } from "./MatchSong";
-import { isSynced, keyOf, type Song } from "./songs";
+import { keyOf, syncOf, type Song, type Sync } from "./songs";
 import { Synced } from "./Synced";
 import { normalize } from "./text";
 
@@ -214,8 +214,8 @@ function Lobby({ results, entries, onMatch, onResults }: Props) {
 function Running({ match, results, entries, songs, onMatch, onResults, onSing }: Props & { match: Match }) {
   /** Thème touché, dont on montre les deux chansons. */
   const [open, setOpen] = useState<number>();
-  const isReady = (song: string) =>
-    isSynced(
+  const syncOfSong = (song: string) =>
+    syncOf(
       entries.find((e) => keyOf(e) === song),
       songs.find((s) => keyOf(s) === song),
     );
@@ -235,7 +235,7 @@ function Running({ match, results, entries, songs, onMatch, onResults, onSing }:
       {phase === "themes" && match.pending && (
         <>
           <h2>À {name} de chanter</h2>
-          <SongCard song={match.pending.song} synced={isReady(match.pending.song)} />
+          <SongCard song={match.pending.song} sync={syncOfSong(match.pending.song)} />
           <p>
             {board[match.pending.cell].points} points, {wordsOf(board[match.pending.cell].points)} à trouver.
           </p>
@@ -270,7 +270,7 @@ function Running({ match, results, entries, songs, onMatch, onResults, onSing }:
             <SongCard
               key={song}
               song={song}
-              synced={isReady(song)}
+              sync={syncOfSong(song)}
               onClick={() => {
                 setOpen(undefined);
                 onSing(chooseSong(match, open, song));
@@ -318,7 +318,7 @@ function Running({ match, results, entries, songs, onMatch, onResults, onSing }:
                 <SongCard
                   key={song}
                   song={song}
-                  synced={isReady(song)}
+                  sync={syncOfSong(song)}
                   onClick={() => onSing({ ...match, final: { ...match.final!, song, player: p } })}
                 />
               ))}
@@ -331,7 +331,7 @@ function Running({ match, results, entries, songs, onMatch, onResults, onSing }:
       {phase === "final" && (
         <>
           <h2>Finale de {name}</h2>
-          <SongCard song={match.final!.song!} synced={isReady(match.final!.song!)} />
+          <SongCard song={match.final!.song!} sync={syncOfSong(match.final!.song!)} />
           <button className="main" disabled={!entries.length} onClick={() => onSing(match)}>
             {match.final!.level ? "Reprendre" : "Chanter"}
           </button>
@@ -382,13 +382,13 @@ function Winner({ match }: { match: Match }) {
   );
 }
 
-function SongCard({ song, synced, onClick }: { song: string; synced: boolean; onClick?: () => void }) {
+function SongCard({ song, sync, onClick }: { song: string; sync?: Sync; onClick?: () => void }) {
   const { title, artist } = split(song);
   const content = (
     <>
       <strong>{title}</strong>
       <span>{artist}</span>
-      {synced && <Synced />}
+      <Synced sync={sync} />
     </>
   );
   return onClick ? (

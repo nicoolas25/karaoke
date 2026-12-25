@@ -23,7 +23,7 @@ import { loadRules, saveRules, type Rules } from "./rules";
 import { RulesPage } from "./RulesPage";
 import { Setup } from "./Setup";
 import { Synced } from "./Synced";
-import { isSynced, keyOf, loadSongs, saveSongs, type Song } from "./songs";
+import { syncOf, keyOf, loadSongs, saveSongs, type Song } from "./songs";
 import { useNav } from "./nav";
 import { useTv, type Tv } from "./tv";
 import { TvButtons } from "./TvControls";
@@ -351,10 +351,12 @@ function Home({ songs, entries, due, unsaved, running, demo, onDemo, onList, onG
                 <button className="card" onClick={() => openSong(s)}>
                   <strong>{s.title}</strong>
                   <span>{s.artist}</span>
-                  {isSynced(
-                    entries.find((e) => keyOf(e) === keyOf(s)),
-                    s,
-                  ) && <Synced />}
+                  <Synced
+                    sync={syncOf(
+                      entries.find((e) => keyOf(e) === keyOf(s)),
+                      s,
+                    )}
+                  />
                   {s.best > 0 && <b aria-label={`Record : ${s.best} points`}>{s.best}</b>}
                 </button>
                 <button className="quiet" aria-label={`Retirer ${s.title}`} onClick={() => onRemove(s)}>
@@ -477,7 +479,7 @@ function SongScreen({
         </button>
         {song && !editing && (
           <button className="quiet" onClick={() => onStep("edit")}>
-            {isSynced(entry, song) ? "Recaler" : "Caler"}
+            {syncOf(entry, song) === "sûr" ? "Recaler" : "Caler"}
           </button>
         )}
         <button className="quiet" onClick={() => onReplace(song ?? wanted ?? { title: "", artist: "" })}>
@@ -498,7 +500,7 @@ function SongScreen({
       ) : song && !editing && song.lines.length ? (
         <Game
           song={song}
-          synced={isSynced(entry, song)}
+          sync={syncOf(entry, song)}
           yt={yt}
           step={step}
           settings={settings}

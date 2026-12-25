@@ -19,7 +19,7 @@ import { describe, measure } from "./difficulty";
 import { RULES, type Rules } from "./rules";
 import { Synced } from "./Synced";
 import { Structure } from "./Structure";
-import type { Song } from "./songs";
+import type { Song, Sync } from "./songs";
 import { analyse } from "./structure";
 import type { Settings, Step } from "./url";
 import { wikiUrl } from "./wiki";
@@ -27,7 +27,7 @@ import type { useYouTube } from "./youtube";
 
 type Props = {
   song: Song;
-  synced: boolean;
+  sync?: Sync;
   yt: ReturnType<typeof useYouTube>;
   step?: Step;
   settings: Settings;
@@ -47,7 +47,7 @@ const PASSAGES: Record<Passage, string> = { tous: "Tous", refrain: "Refrain", co
 
 export function Game({
   song: saved,
-  synced,
+  sync,
   yt,
   step,
   settings,
@@ -112,9 +112,10 @@ export function Game({
         <div className="card">
           <strong>{song.title}</strong>
           <span>{song.artist}</span>
-          {synced && <Synced />}
+          <Synced sync={sync} />
           {stats && <small>{describe(stats)}</small>}
         </div>
+        {sync !== "sûr" && <button onClick={() => onSave({ ...saved, saved: Date.now() })}>Le calage est bon</button>}
         <label className="size">
           Combien de mots à trouver ?
           <input type="range" min={1} max={15} value={size} onChange={(e) => set({ size: Number(e.target.value) })} />

@@ -31,9 +31,15 @@ const KEY = "chansons";
 
 export const keyOf = (s: { title: string; artist: string }) => `${s.title}|${s.artist}`;
 
-/** Chanson calée à la main, sur cet appareil ou par le site, pour la vidéo qu'elle utilise. */
-export const isSynced = (entry?: { video?: string; sync?: unknown }, song?: Song) =>
-  song ? !!song.saved || song.offset !== 0 || (!!entry?.sync && entry.video === song.videoId) : !!entry?.sync;
+/** Calage fait à la main, ou probable : la vidéo dure autant que les paroles. */
+export type Sync = "sûr" | "probable";
+
+/** Ce qu'on sait du calage d'une chanson, avec la vidéo qu'elle utilise. */
+export function syncOf(entry?: { video?: string; sync?: unknown; exact?: boolean }, song?: Song): Sync | undefined {
+  if (song && (song.saved || song.offset !== 0)) return "sûr";
+  if (!entry || (song && song.videoId !== entry.video)) return undefined;
+  return entry.sync ? "sûr" : entry.exact ? "probable" : undefined;
+}
 
 export const printOf = (lines: Line[]): Print => [lines.length, lines[0].t, lines.at(-1)!.t];
 export const samePrint = (a: Print, b: Print) => a.every((v, i) => Math.abs(v - b[i]) < 0.02);

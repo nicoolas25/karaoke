@@ -13,11 +13,11 @@ const syncs = await read("data/calages.json").catch(() => ({}));
 const keys = new Set(songs.map((s) => `${s.page.replace(/\s*\([^)]*\)$/, "") || s.page}|${s.artist}`));
 const kept = [];
 const skipped = [];
-for (const { title, artist, videoId, offset, print, track, pasted } of backup.songs) {
+for (const { title, artist, videoId, offset, print, track, pasted, saved } of backup.songs) {
   const key = `${title}|${artist}`;
   const [video, , unsynced] = videos[key] ?? [];
-  // Déjà bon sans rien faire : même vidéo, calée d'office.
-  if (video === videoId && !unsynced && !offset && !syncs[key]) continue;
+  // Rien à reprendre : même vidéo, calée d'office, et personne ne l'a vérifié.
+  if (video === videoId && !unsynced && !saved && !offset && !syncs[key]) continue;
   const valid = /^[\w-]{11}$/.test(videoId) && Number.isFinite(offset) && print?.length === 3 && !pasted;
   if (!keys.has(key) || !valid) {
     skipped.push(key);

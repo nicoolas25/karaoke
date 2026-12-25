@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { loadEntries, type Data, type Entry } from "./entries";
 import type { Wanted } from "./lyrics";
 import { describe, effort, level, LEVELS, type Stats } from "./difficulty";
-import { isSynced, type Song } from "./songs";
+import { syncOf, type Song } from "./songs";
 import { Synced } from "./Synced";
 import { normalize } from "./text";
 import { DECADES, SORTS, TYPES, type Filters, type SongType, type Sort } from "./url";
@@ -151,7 +151,7 @@ export function Catalogue({ songs, filters, onFilter, onPick, onFind, onDraw }: 
             <button className={`card ${owned(e) ? "owned" : e.video ? "" : "todo"}`} onClick={() => pick(e)}>
               <strong>{e.title}</strong>
               <span>{e.artist}</span>
-              {isSynced(e, owned(e)) && <Synced />}
+              <Synced sync={syncOf(e, owned(e))} />
               {e.stats && <small>{describe(e.stats)}</small>}
               <b aria-label={`${e[list][period]} passages`}>{e[list][period]}</b>
             </button>

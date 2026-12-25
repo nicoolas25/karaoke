@@ -27,7 +27,8 @@ import { seconds } from "./Offset";
 import { prepare } from "./restore";
 import type { Rules } from "./rules";
 import { SameSong } from "./SameSong";
-import { isSynced, keyOf, type Song } from "./songs";
+import { keyOf, syncOf, type Song } from "./songs";
+import { Synced } from "./Synced";
 import type { Tv } from "./tv";
 import { TvButtons } from "./TvControls";
 import { useYouTube } from "./youtube";
@@ -84,12 +85,7 @@ function Singing(props: SingingProps) {
   const [song, setSong] = useState<Song | null>();
   const [step, setStep] = useState<"ready" | "sync" | "sing">(
     // Déjà calée : on chante tout de suite.
-    isSynced(
-      entry,
-      songs.find((s) => keyOf(s) === keyOf(entry)),
-    )
-      ? "sing"
-      : "ready",
+    syncOf(entry, owned) === "sûr" ? "sing" : "ready",
   );
   /** Chaque essai repart de zéro. */
   const [round, setRound] = useState(0);
@@ -184,6 +180,11 @@ function Singing(props: SingingProps) {
               <button className="quiet" aria-label="Paroles plus tard" onClick={() => setOffset(song.offset + 0.1)}>
                 +
               </button>
+              {syncOf(entry, song) !== "sûr" && (
+                <button className="quiet" onClick={() => setOffset(song.offset)}>
+                  Le calage est bon
+                </button>
+              )}
               <button className="quiet" onClick={() => retry("sing")}>
                 {seen ? "Rejouer autrement" : "Recommencer"}
               </button>
@@ -200,6 +201,7 @@ function Singing(props: SingingProps) {
             <div className="card">
               <strong>{entry.title}</strong>
               <span>{entry.artist}</span>
+              <Synced sync={syncOf(entry, song)} />
             </div>
             <button className="main" onClick={() => setStep("sing")}>
               Chanter

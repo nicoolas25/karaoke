@@ -14,6 +14,8 @@ export type Entry = Wanted & {
   stats?: Stats;
   /** Calage fait à la main, livré avec le site. */
   sync?: { offset: number; track?: number; print: Print };
+  /** La vidéo dure autant que les paroles, à une seconde près. */
+  exact?: boolean;
 };
 export type Data = { updated: string; songs: Entry[] };
 /** Thèmes proposés dans l'émission, et leurs paires de chansons (« titre|artiste »). */
