@@ -39,6 +39,9 @@ jobs:
           git commit -m "Met à jour les données de la semaine"
           git pull --rebase
           git push
+      # Sans le modèle, seule la page d'essai essai-voix.html ne marche plus.
+      - run: sh scripts/voix.sh
+        continue-on-error: true
       - run: npm test
       - run: npm run build
       - uses: actions/upload-pages-artifact@v5

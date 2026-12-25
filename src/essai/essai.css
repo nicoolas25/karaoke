@@ -1,0 +1,11 @@
+.trial button:not(.main) { white-space: normal; }
+.trial textarea { min-height: 180px; }
+.trial ol { list-style: none; margin: 16px 0; padding: 0; }
+.trial li { margin: 6px 0; padding: 8px 12px; background: var(--bar); border-left: 6px solid #4a8dff; }
+.trial li.bon { border-color: var(--good); }
+.trial li.écart { border-color: var(--bad); }
+.trial li.flou { border-color: var(--diff); }
+.trial li.attente { opacity: 0.6; }
+.trial li .doubt { color: var(--bad); text-decoration: underline; }
+.trial li small { display: block; }
+.trial progress { width: 100%; }
