@@ -13,6 +13,7 @@
   "dependencies": {
     "@fontsource/bebas-neue": "^5.3.1",
     "lucide-react": "^1.96.0",
+    "onnxruntime-web": "^1.31.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
