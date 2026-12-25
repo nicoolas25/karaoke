@@ -497,3 +497,8 @@ details > .tabs, details > .add { margin-top: 6px; }
   :root:not(.tv) .choose .tabs button { padding-inline: 6px; font-size: 22px; }
   :root:not(.tv) .sing { position: sticky; z-index: 2; bottom: calc(76px + env(safe-area-inset-bottom)); min-height: 66px; font-size: 30px; box-shadow: 0 0 0 8px #0a2ba8a0; }
 }
+
+/* Écran peu haut (téléphone couché, télé en 960×540) : « Chanter » reste visible. */
+@media (max-height: 640px) and (min-width: 701px) {
+  .sing { position: sticky; bottom: 0; z-index: 2; }
+}
