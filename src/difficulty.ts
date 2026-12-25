@@ -20,18 +20,20 @@ export function measure(lines: Line[]): Stats | null {
   });
   // Débit de la ligne médiane : les pauses entre couplets ne comptent pas.
   speeds.sort((a, b) => a - b);
-  return total > 20 && speeds.length > 5 ? [total, fresh, Math.round(speeds[speeds.length >> 1])] : null;
+  const speed = Math.round(speeds[speeds.length >> 1]);
+  // Au-delà de 300 mots par minute, ce sont les temps des paroles qui sont faux.
+  return total > 20 && speeds.length > 5 && speed <= 300 ? [total, fresh, speed] : null;
 }
 
 export const LEVELS = { facile: "Facile", moyenne: "Moyenne", difficile: "Difficile" };
 export type Level = keyof typeof LEVELS;
 
-/** Texte à retenir plus débit : les deux pèsent à peu près selon leur importance (médianes : 170 mots et 105 mots/min). */
+/** Texte à retenir plus débit : les deux pèsent à peu près selon leur importance (médianes : 167 mots et 100 mots/min). */
 export const effort = ([, fresh, speed]: Stats) => fresh + speed;
 
 /** Seuils posés pour que chaque niveau regroupe environ un tiers des chansons de l'émission. */
 export const level = (stats: Stats): Level =>
-  effort(stats) < 245 ? "facile" : effort(stats) < 315 ? "moyenne" : "difficile";
+  effort(stats) < 235 ? "facile" : effort(stats) < 305 ? "moyenne" : "difficile";
 
 export const describe = (stats: Stats) =>
   `${LEVELS[level(stats)]} · ${stats[0]} mots, dont ${stats[1]} à retenir · ${stats[2]} mots/min`;
