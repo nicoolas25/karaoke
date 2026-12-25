@@ -34,6 +34,7 @@ const catalogue = songs.map(({ page, artist, classic, same }) => {
   // Un calage ne vaut que pour sa vidéo : si elle a disparu et été remplacée, il est ignoré.
   const [synced, offset, print, track] = syncs[key] ?? [];
   const sync = video && synced === video ? { offset, print, track } : undefined;
+  const exact = video && gaps[key]?.[0] === video && gaps[key][1] !== null && gaps[key][1] <= 1;
   return {
     title,
     artist,
@@ -45,9 +46,9 @@ const catalogue = songs.map(({ page, artist, classic, same }) => {
     stats: stats[key],
     video,
     duration: duration ?? undefined,
-    unsynced: sync ? undefined : unsynced,
+    unsynced: sync || exact ? undefined : unsynced,
     sync,
-    exact: (video && gaps[key]?.[0] === video && gaps[key][1] !== null && gaps[key][1] <= 1) || undefined,
+    exact: exact || undefined,
   };
 });
 
