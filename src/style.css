@@ -181,3 +181,8 @@ summary { min-height: 44px; align-content: center; cursor: pointer; }
 .tabs legend { padding: 0 0 6px; margin: auto; }
 mark { background: none; color: inherit; text-decoration: underline 3px var(--diff); text-underline-offset: 4px; }
 .before { color: #fff; margin-right: 6px; }
+.dash { width: 30px; height: 1.1em; border-bottom: 3px solid #ffffff80; }
+.dash.lit { border-color: var(--sung); }
+.check-lines button { font-size: 20px; }
+.check-lines [aria-pressed="true"] { color: var(--bad); border-color: var(--bad); }
+.check-lines [aria-pressed="true"]::after { content: " ✗"; }

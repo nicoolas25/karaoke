@@ -1,14 +1,16 @@
-import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Karaoke, Words } from "./Bars";
+import { canSingAll, WholeSong } from "./WholeSong";
 import { check, MOMENTS, pickGap, POINTS_PER_WORD, type Gap, type Moment, type Passage } from "./game";
 import { toWords, type Line } from "./text";
-import { pace, sungLength } from "./rhythm";
+import { pace } from "./rhythm";
 import { analyse } from "./structure";
 import type { Song } from "./songs";
 import { wikiUrl } from "./wiki";
 import type { useYouTube } from "./youtube";
 
 type Props = { song: Song; yt: ReturnType<typeof useYouTube>; onSave: (song: Song) => void };
-type Phase = "choose" | "sing" | "guess" | "result";
+type Phase = "choose" | "sing" | "guess" | "result" | "whole";
 
 /** La pause YouTube n'est pas instantanée : on coupe un peu avant. */
 const LEAD = 0.25;
@@ -69,6 +71,8 @@ export function Game({ song: saved, yt, onSave }: Props) {
     setPhase("sing");
     playFrom(short ? next.t - SHORT_INTRO : -offset);
   };
+
+  if (phase === "whole") return <WholeSong song={song} yt={yt} onBack={() => setPhase("choose")} />;
 
   if (phase === "choose" || !gap) {
     const possible = pickGap(lines, size, moment, passage) !== null;
@@ -136,6 +140,9 @@ export function Game({ song: saved, yt, onSave }: Props) {
         {!possible && (
           <p className="error">Pas assez de paroles à cet endroit. Choisissez moins de mots ou un autre moment.</p>
         )}
+        <button disabled={!yt.ready || !canSingAll(lines)} onClick={() => setPhase("whole")}>
+          Chanson entière de mémoire
+        </button>
       </section>
     );
   }
@@ -259,33 +266,3 @@ const Confetti = () => (
     ))}
   </div>
 );
-
-/** Une ligne, les mots qui diffèrent du disque soulignés. */
-const Words = ({ line }: { line?: Line }) =>
-  line?.text.split(/\s+/).map((w, i) => (
-    <Fragment key={i}>
-      {i > 0 && " "}
-      {line.diff?.includes(i) ? <mark>{w}</mark> : w}
-    </Fragment>
-  ));
-
-/** Ligne en cours qui se remplit au rythme du chant, et ligne suivante. */
-function Karaoke({ lines, time, rate }: { lines: Line[]; time: number; rate: number }) {
-  const i = lines.findLastIndex((l) => l.t <= time);
-  const line = lines[i];
-  const next = lines[i + 1];
-  const length = (line && sungLength(lines, i, rate)) || 1;
-  const progress = line ? Math.min(1, (time - line.t) / length) : 0;
-  return (
-    <div className="bars">
-      <p className="bar now" style={{ "--p": `${progress * 100}%` } as CSSProperties}>
-        <span>{line?.text ? <Words line={line} /> : "♪"}</span>
-      </p>
-      <p className="bar next">
-        <span>
-          <Words line={next} />
-        </span>
-      </p>
-    </div>
-  );
-}
