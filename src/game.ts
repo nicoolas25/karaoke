@@ -20,8 +20,6 @@ export type Gap = {
   why: string;
 };
 
-export const POINTS_PER_WORD = 10;
-
 /** Partie de la chanson où couper, en proportion des lignes. */
 export const MOMENTS = {
   "Au hasard": [0, 1],

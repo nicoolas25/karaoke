@@ -4,7 +4,6 @@ import {
   boardOf,
   chooseSong,
   FINAL,
-  LEVELS,
   MAX_PLAYERS,
   newMatch,
   phaseOf,
@@ -20,6 +19,7 @@ import {
   type Result,
 } from "./match";
 import { euros } from "./MatchSong";
+import { LEVELS } from "./points";
 import { keyOf, syncOf, type Song, type Sync } from "./songs";
 import { Synced } from "./Synced";
 import { normalize } from "./text";

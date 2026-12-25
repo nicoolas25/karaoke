@@ -2,23 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { aimAt } from "./aim";
 import { Cut } from "./Cut";
 import { canSingAll, WholeSong } from "./WholeSong";
-import {
-  candidates,
-  check,
-  MOMENTS,
-  pickGap,
-  POINTS_PER_WORD,
-  reviewGap,
-  type Gap,
-  type Moment,
-  type Passage,
-} from "./game";
+import { candidates, check, MOMENTS, pickGap, reviewGap, type Gap, type Moment, type Passage } from "./game";
 import type { Aim, Play } from "./history";
 import { Lyrics } from "./Lyrics";
 import { describe, measure } from "./difficulty";
 import { RULES, type Rules } from "./rules";
 import { Synced } from "./Synced";
 import { Structure } from "./Structure";
+import { pointsFor } from "./points";
 import type { Song, Sync } from "./songs";
 import { analyse } from "./structure";
 import type { Settings, Step } from "./url";
@@ -116,7 +107,7 @@ export function Game({
       <section className="choose">
         <div className="theme">
           {size > 1 ? `${size} mots manquants` : "1 mot manquant"}
-          <b aria-label={`${size * POINTS_PER_WORD} points`}>{size * POINTS_PER_WORD}</b>
+          <b aria-label={`${pointsFor(size)} points`}>{pointsFor(size)}</b>
         </div>
         <div className="card">
           <strong>{song.title}</strong>
@@ -127,6 +118,7 @@ export function Game({
         <label className="size">
           Combien de mots à trouver ?
           <input type="range" min={1} max={15} value={size} onChange={(e) => set({ size: Number(e.target.value) })} />
+          {size > 9 && <small>50 points au maximum, comme dans l'émission : un thème n'y dépasse pas 9 mots.</small>}
         </label>
         <button className="main" disabled={!yt.ready || !possible} onClick={() => onStep("play")}>
           Chanter
@@ -180,7 +172,7 @@ export function Game({
     );
   }
 
-  const points = gap.words.length * POINTS_PER_WORD;
+  const points = pointsFor(gap.words.length);
   return (
     <Cut
       key={round}

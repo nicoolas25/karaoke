@@ -7,7 +7,17 @@ import { loadEntries, ready, type Entry } from "./entries";
 import { FindVideo } from "./FindVideo";
 import { Game } from "./Game";
 import { Catalogue } from "./Catalogue";
-import { addPlay, counted, loadPlays, record, savePlays, withRecords, type Aim, type Play } from "./history";
+import {
+  addPlay,
+  counted,
+  loadPlays,
+  loadScored,
+  record,
+  savePlays,
+  withRecords,
+  type Aim,
+  type Play,
+} from "./history";
 import type { Wanted } from "./lyrics";
 import { fromSite, withLines } from "./restore";
 import { plan, type Item } from "./review";
@@ -24,7 +34,7 @@ import { KeyPage } from "./KeyPage";
 import { Setup } from "./Setup";
 import { loadLast, saveLast } from "./last";
 import { SongMenu } from "./SongMenu";
-import { syncOf, keyOf, loadSongs, saveSongs, type Song } from "./songs";
+import { syncOf, keyOf, saveSongs, type Song } from "./songs";
 import { useNav } from "./nav";
 import { useTv, type Tv } from "./tv";
 import { TvButtons } from "./TvControls";
@@ -34,13 +44,13 @@ import { withShowLyrics } from "./wiki";
 import { useYouTube } from "./youtube";
 
 export function App() {
-  const [songs, setSongs] = useState(loadSongs);
   const [rules, setRules] = useState(loadRules);
   const changeRules = (next: Rules) => {
     setRules(next);
     saveRules(next);
   };
   const [plays, setPlays] = useState(loadPlays);
+  const [songs, setSongs] = useState(() => loadScored(plays));
   const [demo, setDemo] = useDemo();
   const [match, setMatch] = useState(loadMatch);
   const changeMatch = (next: Match | null) => {
@@ -163,7 +173,13 @@ export function App() {
   );
 
   // Au hasard depuis l'accueil : les chansons des deux dernières années.
-  const pickable = page.view === "home" ? ready(entries.filter((e) => e.classic[1] > 0), songs) : [];
+  const pickable =
+    page.view === "home"
+      ? ready(
+          entries.filter((e) => e.classic[1] > 0),
+          songs,
+        )
+      : [];
 
   const list = filters && (
     <div hidden={page.view !== "list"}>

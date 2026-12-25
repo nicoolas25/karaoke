@@ -1,5 +1,5 @@
 import { isSet, readDisplay, type Display } from "./display";
-import { mergePlays, oldRecord, readPlays, record, type Play } from "./history";
+import { mergePlays, oldRecord, readPlays, record, rescaled, type Play } from "./history";
 import { mergeResults, readResults, type Result } from "./match";
 import { changed, readRules, type Rules } from "./rules";
 import { keyOf, lighten, printOf, samePrint, type Print, type Song } from "./songs";
@@ -8,7 +8,8 @@ import { keyOf, lighten, printOf, samePrint, type Print, type Song } from "./son
 export type Saved = { songs: Song[]; plays: Play[]; rules: Rules; matches: Result[]; display: Display };
 
 const APP = "a-vous-de-chanter";
-const VERSION = 1;
+/** 2 : records comptés avec les points de l'émission. */
+const VERSION = 2;
 
 /** Fichier de sauvegarde, sans aucune parole : il peut circuler. */
 export const toFile = ({ songs, plays, rules, matches, display }: Saved, now = new Date()) =>
@@ -63,10 +64,12 @@ export function fromFile(text: string): Saved & { date: string } {
     throw new Error("Ce fichier n'est pas une sauvegarde de cette application.");
   if (!(file.version <= VERSION))
     throw new Error("Cette sauvegarde vient d'une version plus récente : rechargez la page, puis réessayez.");
+  const songs: Song[] = file.songs.flatMap(readSong);
+  const plays = readPlays(file.plays);
   return {
     date: isText(file.date) ? file.date : "",
-    songs: file.songs.flatMap(readSong),
-    plays: readPlays(file.plays),
+    songs: file.version < 2 ? rescaled(songs, plays) : songs,
+    plays,
     matches: readResults(file.matches),
     display: readDisplay(file.display),
     rules: readRules(file.rules && typeof file.rules === "object" ? file.rules : {}),

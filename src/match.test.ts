@@ -9,7 +9,6 @@ import {
   INTRO,
   markSeen,
   openLine,
-  LEVELS,
   newMatch,
   phaseOf,
   playerOf,
@@ -27,6 +26,7 @@ import {
   winners,
   type Match,
 } from "./match";
+import { LEVELS } from "./points";
 import { RULES } from "./rules";
 import { locate } from "./aim";
 

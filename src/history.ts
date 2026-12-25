@@ -1,4 +1,4 @@
-import { POINTS_PER_WORD } from "./game";
+import { pointsFor, rescale } from "./points";
 import { keyOf, loadSongs, saveSongs, type Song } from "./songs";
 
 /** Un passage d'une chanson, sans ses mots : seulement leur empreinte, pour le retrouver. */
@@ -109,12 +109,27 @@ export const counted = (plays: Play[]) => plays.filter((p) => !p.out);
 
 /** Meilleur score d'une chanson, d'après les parties qui comptent. */
 export const record = (plays: Play[], song: string) =>
-  Math.max(
-    0,
-    ...counted(plays)
-      .filter((p) => p.song === song && p.aim && won(p))
-      .map((p) => (p.total * POINTS_PER_WORD) / (p.hint ? 2 : 1)),
-  );
+  Math.max(0, ...wins(plays, song).map((p) => pointsFor(p.total, p.hint)));
+
+const wins = (plays: Play[], song: string) => counted(plays).filter((p) => p.song === song && p.aim && won(p));
+
+/** Records de l'ancien calcul, passés aux points de l'émission. */
+export const rescaled = (songs: Song[], plays: Play[]) =>
+  songs.map((s) => (s.best ? { ...s, best: rescale(s.best, wins(plays, keyOf(s))) } : s));
+
+/** Chansons de l'appareil ; leurs records sont convertis une seule fois. */
+export function loadScored(plays: Play[]): Song[] {
+  const songs = loadSongs();
+  if (localStorage.getItem("bareme")) return songs;
+  const next = rescaled(songs, plays);
+  try {
+    localStorage.setItem("bareme", "émission");
+    saveSongs(next);
+  } catch {
+    // Sans place pour le noter, on convertira à la prochaine visite.
+  }
+  return next;
+}
 
 /** Record d'avant l'historique : aucune partie ne l'explique. */
 export const oldRecord = (song: Song, plays: Play[]) => (song.best > record(plays, keyOf(song)) ? song.best : 0);

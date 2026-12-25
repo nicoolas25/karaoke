@@ -96,3 +96,9 @@ test("faute de place, les plus anciennes chansons perdent leurs paroles, jamais 
   expect(kept[3]).toMatchObject({ lines: [], print: [2, 10, 14] });
   expect(kept[4].lines).toHaveLength(2);
 });
+
+test("une ancienne sauvegarde voit ses records convertis, une nouvelle non", () => {
+  const file = JSON.parse(toFile(saved([song("a", { best: 80 })], [])));
+  expect(fromFile(JSON.stringify(file)).songs[0].best).toBe(80);
+  expect(fromFile(JSON.stringify({ ...file, version: 1 })).songs[0].best).toBe(50);
+});

@@ -2,19 +2,11 @@ import type { Entry, Themes } from "./entries";
 import { candidates, pickGap, type Gap } from "./game";
 import { aimAt } from "./aim";
 import type { Aim } from "./history";
+import { LEVELS } from "./points";
 import type { Rules } from "./rules";
 import { keyOf } from "./songs";
 import { isFiller } from "./structure";
 import { normalize, toWords, type Line } from "./text";
-
-/** Points d'un thème, et mots manquants (au moins, au plus), comme dans l'émission. */
-export const LEVELS = [
-  { points: 50, words: [8, 9] },
-  { points: 40, words: [6, 7] },
-  { points: 30, words: [4, 5] },
-  { points: 20, words: [3, 3] },
-  { points: 10, words: [2, 2] },
-] as const;
 
 /** Paliers de la finale. */
 export const FINAL = [
