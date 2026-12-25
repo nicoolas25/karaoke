@@ -217,6 +217,10 @@ rt { padding: 1px 7px 0; margin-bottom: 2px; border-radius: 7px; background: var
 h3 { margin: 0 0 6px; font-family: var(--show); font-weight: 400; font-size: 24px; text-transform: uppercase; }
 .warning { padding: 12px 14px; border-left: 5px solid var(--diff); border-radius: 6px; background: #04124fd0; }
 .warning button { display: block; margin-top: 10px; }
+.settings { gap: 10px; }
+.settings h3 { margin: 8px 0 0; }
+.settings .card { padding: 10px 14px 8px; }
+.settings .card strong { font-size: 26px; }
 .undo { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .undo button { margin: 0; }
 .help { display: grid; gap: 12px; }

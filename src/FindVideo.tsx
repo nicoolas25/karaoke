@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
+import { KeyForm } from "./KeyPage";
 import type { Wanted } from "./lyrics";
-import { findVideo, saveYoutubeKey, videoId, youtubeKey } from "./youtube";
+import { findVideo, videoId, youtubeKey } from "./youtube";
 
 /** Avec une clé d'API, la vidéo est trouvée seule. Sinon : recherche YouTube, puis lien collé. */
 export function FindVideo({
@@ -16,7 +17,6 @@ export function FindVideo({
   onBack: () => void;
 }) {
   const [url, setUrl] = useState("");
-  const [key, setKey] = useState("");
   const [status, setStatus] = useState("");
   const query = `${song.artist} ${song.title}`;
 
@@ -85,31 +85,7 @@ export function FindVideo({
       </form>
       <details>
         <summary>Trouver les vidéos automatiquement</summary>
-        <p>
-          Il faut une clé gratuite « YouTube Data API v3 », à créer dans la{" "}
-          <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">
-            console Google
-          </a>
-          . Limitez-la au site {location.origin}. Elle reste dans ce navigateur et permet 100 recherches par jour.
-        </p>
-        <form
-          className="row"
-          onSubmit={(e) => {
-            e.preventDefault();
-            saveYoutubeKey(key);
-            search();
-          }}
-        >
-          <input
-            aria-label="Clé YouTube"
-            type="password"
-            autoComplete="off"
-            value={key}
-            onChange={(e) => setKey(e.target.value)}
-            required
-          />
-          <button>Enregistrer</button>
-        </form>
+        <KeyForm onSave={search} />
       </details>
     </main>
   );

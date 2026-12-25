@@ -46,11 +46,14 @@ export const RULES: Rules = {
 };
 
 type Numbers = { [K in keyof Rules]: Rules[K] extends number ? K : never }[keyof Rules];
-type Field = { label: string; help: string } & (
+export type Field = { label: string; help: string } & (
   { key: Numbers; min: number; max: number; step?: number; unit: string } | { key: Exclude<keyof Rules, Numbers> }
 );
 
-export const SECTIONS: { title: string; fields: Field[] }[] = [
+type Section = { title: string; fields: Field[] };
+
+/** Règles du choix des passages. */
+export const SECTIONS: Section[] = [
   {
     title: "L'essentiel",
     fields: [
@@ -176,8 +179,17 @@ export const SECTIONS: { title: string; fields: Field[] }[] = [
       },
     ],
   },
+];
+
+/** Pages de réglages. */
+export type Topic = "coupure" | "deroulement" | "revision";
+export const TOPICS: Record<Topic, { title: string; sections: Section[] }> = {
+  coupure: { title: "Choix des passages", sections: SECTIONS },
+  deroulement: {
+    title: "Déroulement d'une partie",
+    sections: [
   {
-    title: "Déroulement",
+    title: "",
     fields: [
       {
         key: "lead",
@@ -207,8 +219,13 @@ export const SECTIONS: { title: string; fields: Field[] }[] = [
       },
     ],
   },
-  {
+    ],
+  },
+  revision: {
     title: "Révision du jour",
+    sections: [
+  {
+    title: "",
     fields: [
       {
         key: "reviewCount",
@@ -228,9 +245,12 @@ export const SECTIONS: { title: string; fields: Field[] }[] = [
       },
     ],
   },
-];
+    ],
+  },
+};
 
-const FIELDS = SECTIONS.flatMap((s) => s.fields);
+const fieldsOf = (topic: Topic) => TOPICS[topic].sections.flatMap((s) => s.fields);
+const FIELDS = (Object.keys(TOPICS) as Topic[]).flatMap(fieldsOf);
 const KEY = "regles";
 
 /** Ne garde que les valeurs modifiées et valables. */
@@ -250,7 +270,14 @@ export const loadRules = (): Rules => {
   }
 };
 
-export const changed = (rules: Rules) => FIELDS.map((f) => f.key).filter((key) => rules[key] !== RULES[key]);
+const differ = (rules: Rules, fields: Field[]) => fields.map((f) => f.key).filter((key) => rules[key] !== RULES[key]);
+export const changed = (rules: Rules) => differ(rules, FIELDS);
+export const changedIn = (topic: Topic, rules: Rules) => differ(rules, fieldsOf(topic));
+/** Remet une seule page à ses valeurs d'origine. */
+export const reset = (topic: Topic, rules: Rules): Rules => ({
+  ...rules,
+  ...Object.fromEntries(fieldsOf(topic).map((f) => [f.key, RULES[f.key]])),
+});
 
 export function saveRules(rules: Rules) {
   const own = changed(rules).map((key) => [key, rules[key]]);

@@ -2,6 +2,7 @@ import { LEVELS, type Level } from "./difficulty";
 import type { Aim } from "./history";
 import type { Moment, Passage } from "./game";
 import type { Wanted } from "./lyrics";
+import { TOPICS, type Topic } from "./rules";
 
 export type Step = "edit" | "play" | "whole";
 /** Types de chanson, d'après les catégories du wiki (scripts/tags.mjs). */
@@ -44,8 +45,9 @@ export type Target =
   | { view: "home" }
   | { view: "list"; filters: Filters }
   | { view: "find"; song: Wanted; from?: SongPage }
-  /** Règles de coupure, avec leur effet sur la chanson `id`. */
-  | { view: "rules"; id?: string }
+  /** Page de réglages ; celle des passages montre leur effet sur la chanson `id`. */
+  | { view: "rules"; topic: Topic; id?: string }
+  | { view: "key" }
   | { view: "review" }
   | { view: "stats" }
   | { view: "backup" }
@@ -81,6 +83,7 @@ const PAGES = {
   more: "plus",
   display: "affichage",
   match: "match",
+  key: "cle-youtube",
 };
 const MOMENTS = { "Au hasard": "", Début: "debut", Milieu: "milieu", Fin: "fin" };
 const PASSAGES = { tous: "", refrain: "refrain", couplet: "couplet", piege: "piege" };
@@ -88,7 +91,7 @@ const PASSAGES = { tous: "", refrain: "refrain", couplet: "couplet", piege: "pie
 const keyOf = <K extends string>(names: Record<K, string>, name: string | null) =>
   (Object.keys(names) as K[]).find((k) => name && names[k] === name);
 
-const keyIn = <K extends string>(names: Record<K, string>, name: string) =>
+const keyIn = <K extends string>(names: Record<K, unknown>, name: string) =>
   (Object.keys(names) as K[]).find((k) => k === name);
 
 export const aimText = ({ line, from, size, hash }: Aim) => [line, from, size, hash].join(".");
@@ -117,7 +120,7 @@ export function toUrl(page: Target): string {
     put({ ecran: "video" });
     song(page.song);
   }
-  if (page.view === "rules") put({ ecran: "regles", chanson: page.id });
+  if (page.view === "rules") put({ ecran: "regles", sujet: page.topic !== "coupure" && page.topic, chanson: page.id });
   if (page.view in PAGES) put({ ecran: PAGES[page.view as keyof typeof PAGES] });
   if (page.view === "match") put({ tour: page.singing && "chanson" });
   if (page.view === "song") {
@@ -145,7 +148,7 @@ export function fromUrl(search: string): Target {
     : undefined;
 
   const id = /^[\w-]{11}$/.test(get("chanson")) ? get("chanson") : undefined;
-  if (get("ecran") === "regles") return { view: "rules", id };
+  if (get("ecran") === "regles") return { view: "rules", topic: keyIn(TOPICS, get("sujet")) ?? "coupure", id };
   const own = keyOf(PAGES, get("ecran"));
   if (own === "match") return { view: own, singing: get("tour") === "chanson" };
   if (own) return { view: own };

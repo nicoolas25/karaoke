@@ -21,6 +21,7 @@ import { MorePage } from "./MorePage";
 import { tabOf, Tabs, type Tab } from "./Tabs";
 import { loadRules, saveRules, type Rules } from "./rules";
 import { RulesPage } from "./RulesPage";
+import { KeyPage } from "./KeyPage";
 import { Setup } from "./Setup";
 import { loadLast, saveLast } from "./last";
 import { SongMenu } from "./SongMenu";
@@ -207,7 +208,15 @@ export function App() {
         />
       )}
       {page.view === "rules" && (
-        <RulesPage rules={rules} onRules={changeRules} songs={songs} id={page.id} onBack={back} />
+        <RulesPage
+          // Absent d'un historique d'avant le 25/12/2026.
+          topic={page.topic ?? "coupure"}
+          rules={rules}
+          onRules={changeRules}
+          songs={songs}
+          id={page.id}
+          onBack={back}
+        />
       )}
       {page.view === "review" && (
         <ReviewPage
@@ -215,7 +224,7 @@ export function App() {
           rules={rules}
           onItem={openItem}
           onSong={(s) => open(songs.find((o) => keyOf(o) === keyOf(s))?.videoId ?? s.video!, s)}
-          onRules={() => go({ view: "rules" })}
+          onRules={() => go({ view: "rules", topic: "revision" })}
           onBack={back}
         />
       )}
@@ -252,7 +261,17 @@ export function App() {
         />
       )}
       {page.view === "display" && <DisplayPage tv={tv} onBack={back} />}
-      {page.view === "more" && <MorePage onGo={(view) => go({ view })} />}
+      {page.view === "more" && (
+        <MorePage
+          rules={rules}
+          display={tv.display}
+          unsaved={unsaved([...plays, ...results])}
+          demo={demo}
+          onDemo={setDemo}
+          onGo={go}
+        />
+      )}
+      {page.view === "key" && <KeyPage onBack={back} />}
       {page.view === "match" &&
         (page.singing && match && entries.length > 0 ? (
           <MatchSong
@@ -288,7 +307,7 @@ export function App() {
           step={page.step}
           settings={page.settings}
           rules={rules}
-          onRules={() => go({ view: "rules", id: page.id })}
+          onRules={() => go({ view: "rules", topic: "coupure", id: page.id })}
           onSettings={(settings) => {
             tweak({ ...page, settings });
             // Une révision impose ses propres choix : ils ne valent que pour elle.

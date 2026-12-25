@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { candidates } from "./game";
-import { readRules, RULES, summary, type Rules } from "./rules";
+import { changedIn, reset, readRules, RULES, summary, type Rules } from "./rules";
 
 const poem = `Le vent se lève sur la colline
 Un berger compte ses moutons blancs
@@ -46,4 +46,11 @@ test("chaque règle change les endroits possibles", () => {
 test("le résumé suit les règles", () => {
   expect(summary(RULES).join(" ")).toContain("50 % des tirages");
   expect(summary({ ...RULES, heard: 0 }).join(" ")).toContain("Tous les mots doivent être nouveaux");
+});
+
+test("remettre une page à zéro ne touche pas les autres", () => {
+  const own = { ...RULES, heard: 0, intro: 60 };
+  const next = reset("coupure", own);
+  expect(next).toEqual({ ...RULES, intro: 60 });
+  expect(changedIn("deroulement", next)).toEqual(["intro"]);
 });

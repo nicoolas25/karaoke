@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { candidates } from "./game";
-import { changed, RULES, SECTIONS, summary, type Rules } from "./rules";
+import { changedIn, reset, RULES, summary, TOPICS, type Field, type Rules, type Topic } from "./rules";
 import type { Song } from "./songs";
 import { Structure } from "./Structure";
 
 type Props = {
+  topic: Topic;
   rules: Rules;
   onRules: (rules: Rules) => void;
   songs: Song[];
@@ -13,9 +14,10 @@ type Props = {
   onBack: () => void;
 };
 
-/** Comment les passages sont choisis, et de quoi tout changer. */
-export function RulesPage({ rules, onRules, songs, id, onBack }: Props) {
-  const own = changed(rules);
+/** Une page de réglages ; celle des passages montre aussi leur effet. */
+export function RulesPage({ topic, rules, onRules, songs, id, onBack }: Props) {
+  const own = changedIn(topic, rules);
+  const { title, sections } = TOPICS[topic];
   // Sans ses paroles, une chanson ne montre rien.
   const ready = songs.filter((s) => s.lines.length);
   return (
@@ -25,63 +27,85 @@ export function RulesPage({ rules, onRules, songs, id, onBack }: Props) {
           ← Retour
         </button>
       </nav>
-      <h2>Choix des passages</h2>
-      <p>Une coupure est tirée au sort parmi tous les endroits que vos règles autorisent. En ce moment :</p>
-      <ul>
-        {summary(rules).map((s) => (
-          <li key={s}>{s}</li>
-        ))}
-      </ul>
-      {ready.length > 0 && <Effect rules={rules} songs={ready} id={id} />}
-      <button disabled={!own.length} onClick={() => onRules(RULES)}>
-        {own.length ? `Tout remettre à zéro (${own.length} modifié${own.length > 1 ? "s" : ""})` : "Réglages d'origine"}
-      </button>
-      {SECTIONS.map(({ title, fields }, i) => (
-        <details key={title} open={i === 0}>
-          <summary>{title}</summary>
-          {fields.map((f) => {
-            const set = (value: number | boolean) => onRules({ ...rules, [f.key]: value });
-            const value = rules[f.key];
-            const show = (v: number | boolean) =>
-              "min" in f ? `${String(v).replace(".", ",")}${f.unit}` : v ? "oui" : "non";
-            return (
-              <div key={f.key} className="rule">
-                <label className={"min" in f ? "size" : "check"}>
-                  {"min" in f ? (
-                    <>
-                      <span>
-                        {f.label} : <b>{show(value)}</b>
-                      </span>
-                      <input
-                        type="range"
-                        min={f.min}
-                        max={f.max}
-                        step={f.step ?? 1}
-                        value={Number(value)}
-                        onChange={(e) => set(Number(e.target.value))}
-                      />
-                    </>
-                  ) : (
-                    <>
-                      <input type="checkbox" checked={Boolean(value)} onChange={(e) => set(e.target.checked)} />
-                      {f.label}
-                    </>
-                  )}
-                </label>
-                <small>{f.help}</small>
-                {own.includes(f.key) && (
-                  <button className="quiet" onClick={() => set(RULES[f.key])}>
-                    Remettre à {show(RULES[f.key])}
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </details>
-      ))}
+      <h2>{title}</h2>
+      {topic === "coupure" && (
+        <>
+          <p>Aussi valable dans les matchs, sauf « La même chanson ».</p>
+          <details>
+            <summary>Vos règles en clair</summary>
+            <ul>
+              {summary(rules).map((s) => (
+                <li key={s}>{s}</li>
+              ))}
+            </ul>
+          </details>
+          {ready.length > 0 && (
+            <details open={!!id}>
+              <summary>Effet sur une chanson</summary>
+              <Effect rules={rules} songs={ready} id={id} />
+            </details>
+          )}
+        </>
+      )}
+      {sections.map(({ title, fields }, i) =>
+        title ? (
+          <details key={title} open={i === 0}>
+            <summary>{title}</summary>
+            <Fields fields={fields} rules={rules} onRules={onRules} />
+          </details>
+        ) : (
+          <Fields key={i} fields={fields} rules={rules} onRules={onRules} />
+        ),
+      )}
+      {own.length > 0 && (
+        <button onClick={() => onRules(reset(topic, rules))}>
+          Remettre cette page à zéro ({own.length} modifié{own.length > 1 ? "s" : ""})
+        </button>
+      )}
       <small>Ces réglages restent sur cet appareil. Les remettre à zéro ne touche ni vos scores ni vos calages.</small>
     </main>
   );
+}
+
+function Fields({ fields, rules, onRules }: { fields: Field[] } & Pick<Props, "rules" | "onRules">) {
+  return fields.map((f) => {
+    const set = (value: number | boolean) => onRules({ ...rules, [f.key]: value });
+    const value = rules[f.key];
+    const show = (v: number | boolean) =>
+      "min" in f ? `${String(v).replace(".", ",")}${f.unit}` : v ? "oui" : "non";
+    return (
+      <div key={f.key} className="rule">
+        <label className={"min" in f ? "size" : "check"}>
+          {"min" in f ? (
+            <>
+              <span>
+                {f.label} : <b>{show(value)}</b>
+              </span>
+              <input
+                type="range"
+                min={f.min}
+                max={f.max}
+                step={f.step ?? 1}
+                value={Number(value)}
+                onChange={(e) => set(Number(e.target.value))}
+              />
+            </>
+          ) : (
+            <>
+              <input type="checkbox" checked={Boolean(value)} onChange={(e) => set(e.target.checked)} />
+              {f.label}
+            </>
+          )}
+        </label>
+        <small>{f.help}</small>
+        {rules[f.key] !== RULES[f.key] && (
+          <button className="quiet" onClick={() => set(RULES[f.key])}>
+            Remettre à {show(RULES[f.key])}
+          </button>
+        )}
+      </div>
+    );
+  });
 }
 
 /** Où la coupure peut tomber dans une chanson, avec ces règles. */

@@ -441,6 +441,7 @@ const HowTo = () => (
           En finale, le vainqueur monte cinq paliers, de {euros(1000)} à {euros(20000)}. Il peut demander les initiales
           une fois.
         </li>
+        <li>Vos règles de « Choix des passages » (dans Réglages) s'appliquent aux thèmes et à la finale.</li>
         <li>Vous pouvez taper votre réponse, ou la chanter et laisser les autres juger.</li>
         <li>
           Les thèmes et leurs paires de chansons sont ceux de l'émission depuis 2007, d'après le{" "}
