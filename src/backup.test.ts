@@ -102,3 +102,9 @@ test("une ancienne sauvegarde voit ses records convertis, une nouvelle non", () 
   expect(fromFile(JSON.stringify(file)).songs[0].best).toBe(80);
   expect(fromFile(JSON.stringify({ ...file, version: 1 })).songs[0].best).toBe(50);
 });
+
+test("oublie l'ancien choix des paroles du disque", () => {
+  const file = JSON.parse(toFile(saved([song("a")])));
+  file.songs[0].plain = true;
+  expect(fromFile(JSON.stringify(file)).songs[0]).not.toHaveProperty("plain");
+});

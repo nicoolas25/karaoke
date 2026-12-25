@@ -16,8 +16,6 @@ export type Song = {
   wiki?: string | null;
   /** Passages demandés dans l'émission, mots normalisés séparés par des espaces. */
   asked?: string[];
-  /** Jouer avec les paroles synchronisées plutôt que celles de l'émission. */
-  plain?: boolean;
   /** Paroles choisies sur LRCLIB. */
   track?: number;
   /** Paroles collées à la main : on ne saurait pas les retrouver. */

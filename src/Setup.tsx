@@ -55,7 +55,6 @@ export function Setup({ id, wanted, song, yt, onSave }: Props) {
       lines,
       offset,
       best: song?.best ?? 0,
-      plain: song?.plain,
       track: pastedLines.length ? undefined : (track?.id ?? song?.track),
       pasted: pastedLines.length > 0 || (!track && song?.pasted) || undefined,
       saved: aligned ? undefined : Date.now(),

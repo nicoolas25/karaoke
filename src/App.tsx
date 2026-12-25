@@ -467,14 +467,7 @@ function SongScreen({
           <BackIcon /> Retour
         </button>
         {song && !editing ? (
-          <SongMenu
-            song={song}
-            sync={syncOf(entry, song)}
-            playing={!!step}
-            onSync={() => onStep("edit")}
-            onVideo={otherVideo}
-            onSave={onSave}
-          />
+          <SongMenu sync={syncOf(entry, song)} onSync={() => onStep("edit")} onVideo={otherVideo} />
         ) : (
           <button className="quiet" onClick={otherVideo}>
             <VideoIcon /> Changer de vidéo

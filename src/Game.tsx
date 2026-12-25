@@ -43,7 +43,7 @@ const PASSAGE_TEXTS: Record<Passage, string> = {
 };
 
 export function Game({
-  song: saved,
+  song,
   sync,
   yt,
   step,
@@ -59,10 +59,6 @@ export function Game({
   onNext,
   onBack,
 }: Props) {
-  // Au choix : le texte de l'émission ou celui des paroles synchronisées.
-  const song: Song = saved.plain
-    ? { ...saved, lines: saved.lines.map(({ t, text, lrc }) => ({ t, text: lrc ?? text })) }
-    : saved;
   const { size, moment, short } = settings;
   const set = (change: Partial<Settings>) => onSettings({ ...settings, ...change });
   const [options, setOptions] = useState(false);
@@ -114,7 +110,7 @@ export function Game({
         </div>
         {sync !== "sûr" && (
           <div className="tabs">
-            <button onClick={() => onSave({ ...saved, saved: Date.now() })}>
+            <button onClick={() => onSave({ ...song, saved: Date.now() })}>
               <OkIcon /> Le calage est bon
             </button>
             <button onClick={() => onStep("edit")}>
@@ -179,7 +175,7 @@ export function Game({
             <SettingsIcon /> Régler le choix des passages
           </button>
         </details>
-        <Lyrics song={saved} />
+        <Lyrics song={song} />
       </section>
     );
   }

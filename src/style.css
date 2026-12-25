@@ -288,8 +288,6 @@ h3 { margin: 0 0 6px; font-family: var(--show); font-weight: 400; font-size: 24p
 .display { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
 .display [aria-pressed="true"] { color: var(--sung); border-color: var(--sung); }
 .display [aria-disabled="true"] { opacity: 0.4; }
-.pair { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.tv[data-layout="video"] .pair { justify-content: flex-start; }
 .zoom { display: flex; align-items: center; gap: 8px; }
 .zoom output { min-width: 58px; text-align: center; }
 nav:has(.display) > button { display: none; }
@@ -509,8 +507,6 @@ details section { display: grid; gap: 10px; }
 .phone:not(.tv) .stage:has(input:not([type="range"], [type="checkbox"]):focus, textarea:focus) > nav { display: none; }
 /* Menu ouvert : un choix par ligne. */
 .phone:not(.tv) .stage .display { flex: 1; display: grid; gap: 10px; padding: 14px 16px; }
-.phone:not(.tv) .stage .pair { display: grid; grid-template-columns: 1fr 1fr; }
-.phone:not(.tv) .stage .pair button { padding-inline: 6px; font-size: 22px; }
 
 /* L'icône au-dessus du nom, comme dans les onglets. */
 .phone:not(.tv) .stage > nav:not(:has(.display)) > button { display: grid; justify-items: center; align-content: center; gap: 4px; }

@@ -17,9 +17,9 @@ export const toFile = ({ songs, plays, rules, matches, display }: Saved, now = n
     app: APP,
     version: VERSION,
     date: now.toISOString(),
-    songs: songs.map(({ videoId, title, artist, offset, best, wiki, plain, track, pasted, saved, ...song }) => {
+    songs: songs.map(({ videoId, title, artist, offset, best, wiki, track, pasted, saved, ...song }) => {
       const { print } = lighten({ videoId, title, artist, offset, best, ...song });
-      return { videoId, title, artist, offset, best, wiki, plain, track, pasted, saved, print };
+      return { videoId, title, artist, offset, best, wiki, track, pasted, saved, print };
     }),
     plays,
     matches,
@@ -43,7 +43,6 @@ function readSong(s: any): Song[] {
       offset: s.offset,
       best: isNumber(s.best) ? s.best : 0,
       ...((isText(s.wiki) || s.wiki === null) && { wiki: s.wiki }),
-      ...(typeof s.plain === "boolean" && { plain: s.plain }),
       ...(isNumber(s.track) && { track: s.track }),
       ...(s.pasted === true && { pasted: true }),
       ...(isNumber(s.saved) && { saved: s.saved }),
