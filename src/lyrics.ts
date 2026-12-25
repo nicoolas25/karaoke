@@ -40,7 +40,7 @@ export const byDuration = (tracks: Track[], duration: number) => {
 /** Paroles d'une chanson dont on connaît le titre et l'interprète. */
 export async function findKnown({ title, artist }: Wanted) {
   const plain = title.replace(/\([^)]*\)/g, " ").trim() || title;
-  const lead = artist.split(/ feat\.? | & |, /i)[0];
+  const lead = artist.split(/ feat\.? | & | et |, /i)[0];
   for (const query of [`${lead} ${plain}`, plain]) {
     const tracks = await searchLyrics(query);
     if (tracks.length) return { query, tracks };

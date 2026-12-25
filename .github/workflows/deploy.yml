@@ -3,19 +3,42 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "0 5 * * 1" # met à jour la liste des chansons chaque lundi
+    - cron: "0 5 * * 1" # chaque lundi : nouvelles chansons, vidéos, difficulté
+  workflow_dispatch: # la même chose, à la demande
+concurrency: deploy
 permissions:
   contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: node scripts/tags.mjs # décennies et types ; en cas de panne, on garde data/tags.json
+      # Chaque script n'écrit son fichier que s'il a réussi : en cas de panne, on garde les données précédentes.
+      - name: Mise à jour des données
+        if: github.event_name != 'push'
         continue-on-error: true
+        run: |
+          npm install --no-save playwright-core@1
+          for script in songs tags catalogue videos stats; do
+            timeout 1500 node scripts/$script.mjs || echo "::warning::$script : pas de mise à jour cette semaine"
+          done
+      # La date change à chaque fois : GitHub suspend les tâches d'un dépôt sans commit pendant 60 jours.
+      - name: Enregistrement des données
+        if: github.event_name != 'push'
+        continue-on-error: true
+        run: |
+          date -u +%F > data/derniere-mise-a-jour.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git commit -m "Met à jour les données de la semaine"
+          git pull --rebase
+          git push
       - run: npm test
       - run: npm run build
       - uses: actions/upload-pages-artifact@v5

@@ -3,6 +3,7 @@ import { Karaoke, Words } from "./Bars";
 import { canSingAll, WholeSong } from "./WholeSong";
 import { candidates, check, MOMENTS, pickGap, POINTS_PER_WORD, type Gap, type Moment, type Passage } from "./game";
 import { Lyrics } from "./Lyrics";
+import { describe, measure } from "./difficulty";
 import { toWords, type Line } from "./text";
 import { RULES, type Rules } from "./rules";
 import { Structure } from "./Structure";
@@ -95,6 +96,7 @@ export function Game({ song: saved, yt, step, settings, rules, onRules, onSettin
     const fresh = candidates(lines, size, moment, passage, { asked, rules, played: played.current });
     const places = fresh.length ? fresh : candidates(lines, size, moment, passage, { asked, rules });
     const possible = places.length > 0;
+    const stats = measure(lines);
     return (
       <section className="choose">
         <div className="theme">
@@ -104,6 +106,7 @@ export function Game({ song: saved, yt, step, settings, rules, onRules, onSettin
         <div className="card">
           <strong>{song.title}</strong>
           <span>{song.artist}</span>
+          {stats && <small>{describe(stats)}</small>}
         </div>
         <label className="size">
           Combien de mots à trouver ?

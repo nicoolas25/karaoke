@@ -1,3 +1,4 @@
+import { LEVELS, type Level } from "./difficulty";
 import type { Moment, Passage } from "./game";
 import type { Wanted } from "./lyrics";
 
@@ -16,6 +17,17 @@ export const TYPES = {
 };
 export type SongType = keyof typeof TYPES;
 
+/** Ordres de la liste, en plus des plus jouées d'abord. */
+export const SORTS = {
+  faciles: "Les plus faciles",
+  difficiles: "Les plus difficiles",
+  courtes: "Le moins de texte",
+  longues: "Le plus de texte",
+  lentes: "Les plus lentes",
+  rapides: "Les plus rapides",
+};
+export type Sort = keyof typeof SORTS;
+
 export type Filters = {
   list: "classic" | "same";
   period: 0 | 1;
@@ -23,6 +35,8 @@ export type Filters = {
   /** Première année : 1980 pour les années 80. */
   decade?: number;
   type?: SongType;
+  level?: Level | "inconnue";
+  sort?: Sort;
 };
 export type Settings = { size: number; moment: Moment; passage: Passage; short: boolean };
 export type Target =
@@ -56,6 +70,9 @@ const PASSAGES = { tous: "", refrain: "refrain", couplet: "couplet", piege: "pie
 const keyOf = <K extends string>(names: Record<K, string>, name: string | null) =>
   (Object.keys(names) as K[]).find((k) => name && names[k] === name);
 
+const keyIn = <K extends string>(names: Record<K, string>, name: string) =>
+  (Object.keys(names) as K[]).find((k) => k === name);
+
 /** Adresse d'un écran ; les valeurs par défaut n'y figurent pas. */
 export function toUrl(page: Target): string {
   const query = new URLSearchParams();
@@ -65,8 +82,16 @@ export function toUrl(page: Target): string {
   const song = (s?: Wanted) => put({ titre: s?.title, artiste: s?.artist, duree: s?.duration });
 
   if (page.view === "list") {
-    const { list, period, query: search, decade, type } = page.filters;
-    put({ liste: LISTS[list], periode: !period && "toujours", recherche: search, decennie: decade, type });
+    const { list, period, query: search, decade, type, level, sort } = page.filters;
+    put({
+      liste: LISTS[list],
+      periode: !period && "toujours",
+      recherche: search,
+      decennie: decade,
+      type,
+      difficulte: level,
+      tri: sort,
+    });
   }
   if (page.view === "find") {
     put({ ecran: "video" });
@@ -124,7 +149,9 @@ export function fromUrl(search: string): Target {
         period: get("periode") === "toujours" ? 0 : 1,
         query: get("recherche"),
         decade: DECADES.find((d) => String(d) === get("decennie")),
-        type: (Object.keys(TYPES) as SongType[]).find((t) => t === get("type")),
+        type: keyIn(TYPES, get("type")),
+        level: get("difficulte") === "inconnue" ? "inconnue" : keyIn(LEVELS, get("difficulte")),
+        sort: keyIn(SORTS, get("tri")),
       },
     };
   return { view: "home" };

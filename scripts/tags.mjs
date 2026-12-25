@@ -19,7 +19,9 @@ async function pagesIn(category) {
   let next = {};
   do {
     const query = { action: "query", list: "categorymembers", cmtitle: `Catégorie:${category}`, cmnamespace: 0 };
-    const res = await fetch(`${API}?${new URLSearchParams({ ...query, cmlimit: 500, format: "json", ...next })}`);
+    const res = await fetch(`${API}?${new URLSearchParams({ ...query, cmlimit: 500, format: "json", ...next })}`, {
+      signal: AbortSignal.timeout(15000),
+    });
     if (!res.ok) throw new Error(`Wiki indisponible : ${res.status}`);
     const data = await res.json();
     pages.push(...data.query.categorymembers.map((p) => p.title));

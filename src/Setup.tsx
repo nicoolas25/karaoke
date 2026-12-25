@@ -68,7 +68,7 @@ export function Setup({ id, wanted, song, yt, onSave }: Props) {
     });
 
   // Paroles et vidéo de même durée : déjà calées, on passe directement au jeu.
-  const aligned = !song && wanted?.duration && track?.duration && Math.abs(track.duration - wanted.duration) <= 4;
+  const aligned = !song && wanted && duration && track?.duration && Math.abs(track.duration - duration) <= 4;
   useEffect(() => {
     if (aligned) save();
   }, [aligned]);

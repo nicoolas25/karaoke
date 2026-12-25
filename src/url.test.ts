@@ -4,7 +4,10 @@ import { FILTERS, fromUrl, SETTINGS, toUrl, type Target } from "./url";
 const song = { title: "La ronde & moi", artist: "Les Chats", duration: 200 };
 const pages: Target[] = [
   { view: "list", filters: FILTERS },
-  { view: "list", filters: { list: "same", period: 0, query: "été 80", decade: 1980, type: "rap" } },
+  {
+    view: "list",
+    filters: { list: "same", period: 0, query: "été 80", decade: 1980, type: "rap", level: "facile", sort: "rapides" },
+  },
   { view: "find", song },
   { view: "rules", id: "abcdefghij-" },
   { view: "rules", id: undefined },
