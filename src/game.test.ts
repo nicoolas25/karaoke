@@ -41,18 +41,18 @@ test("pickGap donne le bon nombre de mots et finit avec une ligne", () => {
 test("candidates annonce les endroits où pickGap peut couper", () => {
   const places = candidates(poem, 4, "Milieu").map((c) => c.line);
   for (const r of draws) expect(places).toContain(pickGap(poem, 4, "Milieu", "tous", { random: () => r })!.line);
-  expect(candidates(poem, 3, "Au hasard", "tous", { asked: ["emporte mon vieux"] }).map((c) => c.line)).toEqual([2]);
 });
 
-test("les passages de l'émission passent d'abord, puis ceux qui n'ont pas été joués", () => {
+test("un tirage sur deux tombe sur un passage de l'émission, sans exclure les autres endroits", () => {
   const asked = ["emporte mon vieux", "rien a voir"];
-  for (const r of draws) {
-    const gap = pickGap(poem, 3, "Au hasard", "tous", { asked, random: () => r })!;
-    expect(gap).toMatchObject({ words: ["emporte", "mon", "vieux"], line: 2, from: 2, spans: 1, asked: true });
-    const next = pickGap(poem, 3, "Au hasard", "tous", { asked, played: new Set([2]), random: () => r })!;
-    expect(next.asked).toBe(false);
-    expect(next.line + next.spans - 1).not.toBe(2);
-  }
+  const gaps = draws.map((r) => pickGap(poem, 3, "Au hasard", "tous", { asked, random: () => r })!);
+  const known = gaps.filter((g) => g.asked);
+  expect(known).toHaveLength(draws.length / 2);
+  expect(known[0]).toMatchObject({ words: ["emporte", "mon", "vieux"], line: 2, from: 2, spans: 1 });
+  const all = (options = {}) => candidates(poem, 3, "Au hasard", "tous", options).length;
+  expect(all({ asked })).toBe(all() + 1);
+  // Une fois joué, il ne revient pas.
+  expect(candidates(poem, 3, "Au hasard", "tous", { asked, played: new Set([2]) }).some((c) => c.known)).toBe(false);
 });
 
 test("jamais de paroles déjà chantées", () => {

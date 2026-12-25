@@ -151,6 +151,7 @@ figcaption { display: grid; gap: 4px; font-size: 15px; }
 .legend i { width: 14px; height: 14px; }
 .legend i:not(:first-child) { margin-left: 8px; }
 .structure i, .legend i { border-radius: 2px; background: #9cc6ff; }
+.structure .asked, .legend .asked { border-top: 7px solid #fff; }
 .structure .refrain, .legend .refrain { background: var(--sung); }
 .structure .piege, .legend .piege { background: #ff8a3d; }
 .check { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; }

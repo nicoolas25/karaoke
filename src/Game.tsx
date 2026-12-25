@@ -276,12 +276,17 @@ const Structure = ({ lines, places, moment }: { lines: Line[]; places: Places; m
   const kinds = analyse(lines);
   const inGap = (i: number) => places.some((p) => p.line <= i && i <= p.last);
   const count = places.length;
+  const known = places.filter((p) => p.known);
+  const wasAsked = (i: number) => known.some((p) => p.line <= i && i <= p.last);
   const [from, to] = MOMENTS[moment];
   const moved = count > 0 && !places.some(({ line }) => line >= from * lines.length && line <= to * lines.length);
   return (
     <figure>
       <div className="structure" role="img" aria-label="La chanson, du début à la fin">
-        {kinds.map((kind, i) => kind && <i key={i} className={`${kind} ${inGap(i) ? "possible" : ""}`} />)}
+        {kinds.map(
+          (kind, i) =>
+            kind && <i key={i} className={`${kind} ${inGap(i) ? "possible" : ""} ${wasAsked(i) ? "asked" : ""}`} />,
+        )}
       </div>
       <figcaption>
         <strong>
@@ -295,6 +300,11 @@ const Structure = ({ lines, places, moment }: { lines: Line[]; places: Places; m
           {kinds.includes("piege") && (
             <>
               <i className="piege" /> Piège : refrain dont les mots changent
+            </>
+          )}
+          {known.length > 0 && (
+            <>
+              <i className="asked" /> Déjà demandé dans l'émission, une fois sur deux
             </>
           )}
         </span>

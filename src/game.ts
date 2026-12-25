@@ -48,7 +48,7 @@ type Options = {
 
 /**
  * Passages que le tirage peut donner à deviner. Comme dans l'émission, ils finissent avec une ligne ;
- * ils n'ont jamais été chantés plus tôt. Les passages demandés dans l'émission passent d'abord.
+ * ils n'ont jamais été chantés plus tôt. Les passages demandés dans l'émission sont favorisés.
  */
 export function candidates(
   lines: Line[],
@@ -109,8 +109,10 @@ export function candidates(
   };
   const nearest = Math.min(...all.map(away));
   const near = all.filter((c) => away(c) <= (nearest && nearest + 0.05));
-  const known = near.filter((c) => c.known);
-  return known.length ? known.map((c) => ({ ...c, weight: 1 })) : near;
+  // Un tirage sur deux tombe sur un passage déjà demandé dans l'émission, quand il y en a.
+  const known = near.filter((c) => c.known).length;
+  const others = near.reduce((sum, c) => sum + (c.known ? 0 : c.weight), 0);
+  return near.map((c) => (c.known ? { ...c, weight: others / known || 1 } : c));
 }
 
 /** Tire au sort les mots à deviner. */
