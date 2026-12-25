@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { aimLine } from "./aim";
 import { Karaoke, Words } from "./Bars";
 import type { Play } from "./history";
-import { useRecorder, useReplay, wantsRecord } from "./recorder";
+import { canRecord, saveWantsRecord, useRecorder, useReplay, wantsRecord } from "./recorder";
 import { syllables } from "./rhythm";
 import type { Song } from "./songs";
 import { toWords, type Line } from "./text";
@@ -29,7 +29,7 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
   // Coupe juste avant la première ligne cachée : le chanteur ne doit pas la souffler.
   const cut = lines[hidden[0]].t + offset - 0.3;
 
-  const [step, setStep] = useState<"intro" | "sing" | "where" | "done">("intro");
+  const [step, setStep] = useState<"ready" | "intro" | "sing" | "where" | "done">("ready");
   /** Dernière ligne chantée. */
   const [last, setLast] = useState(hidden.at(-1)!);
   const [missed, setMissed] = useState(new Set<number>());
@@ -37,7 +37,7 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
   const [armed, setArmed] = useState(false);
   const sung = hidden.filter((i) => i <= last);
 
-  const [record] = useState(wantsRecord);
+  const [record, setRecord] = useState(wantsRecord);
   const recorder = useRecorder();
   const { take } = recorder;
   const replay = useReplay(take);
@@ -54,7 +54,6 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
   );
 
   const play = async () => {
-    if (!yt.ready) return;
     replay.stop();
     setStep("intro");
     setMissed(new Set());
@@ -67,7 +66,6 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
     yt.player.current?.seekTo(Math.max(0, lines.find(isSung)!.t + offset - 5), true);
     yt.player.current?.playVideo();
   };
-  useEffect(() => void play(), [yt.ready]);
   useEffect(() => () => yt.player.current?.pauseVideo(), []);
   useEffect(() => {
     if (step !== "intro" || !yt.playing) return;
@@ -103,6 +101,51 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
     if (!next.delete(i)) next.add(i);
     setMissed(next);
   };
+
+  if (step === "ready")
+    return (
+      <section className="lyrics briefing">
+        <h2>Chanson entière de mémoire</h2>
+        <ol>
+          <li>La vidéo joue le début, puis s'arrête.</li>
+          <li>Vous chantez toute la suite seul, sans musique ni paroles.</li>
+          <li>Touchez « J'ai fini », puis indiquez jusqu'où vous avez chanté.</li>
+          <li>
+            {record
+              ? "Réécoutez-vous avec les paroles sous les yeux, et touchez les lignes ratées."
+              : "Les paroles s'affichent : touchez les lignes ratées."}
+          </li>
+        </ol>
+        {canRecord() && (
+          <label className="check record">
+            <input
+              type="checkbox"
+              checked={record}
+              onChange={(e) => {
+                setRecord(e.target.checked);
+                saveWantsRecord(e.target.checked);
+              }}
+            />
+            <span>M'enregistrer pour me réécouter</span>
+          </label>
+        )}
+        <div className="warning">
+          <strong>À savoir</strong>
+          <ul>
+            <li>Le site ne corrige pas : c'est vous qui repérez vos erreurs.</li>
+            {record && (
+              <>
+                <li>À la réécoute, le début de chaque ligne est estimé : il peut tomber un peu à côté.</li>
+                <li>L'enregistrement reste sur cet appareil et s'efface quand vous quittez la chanson.</li>
+              </>
+            )}
+          </ul>
+        </div>
+        <button className="main sing" disabled={!yt.ready} onClick={play}>
+          Commencer
+        </button>
+      </section>
+    );
 
   if (step === "intro")
     return (

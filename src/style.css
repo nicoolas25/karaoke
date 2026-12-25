@@ -448,7 +448,6 @@ details > .tabs, details > .add { margin-top: 6px; }
 .tabs select:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .size small { font: 400 14px/1.35 system-ui, sans-serif; letter-spacing: 0; text-transform: none; }
 .record { text-align: left; }
-.record small { display: block; }
 .recording::before { content: "● "; color: var(--bad); }
 .check-lines li:has(button + button) { display: grid; grid-template-columns: 1fr 56px; gap: 6px; }
 
@@ -511,3 +510,5 @@ details > .tabs, details > .add { margin-top: 6px; }
 .replay { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 1; display: grid; grid-template-columns: auto 1fr auto; gap: 6px; padding: 8px; border-radius: 12px; background: var(--night); }
 .replay small { grid-column: 1 / -1; text-align: center; }
 .phone:not(.tv) .replay { bottom: calc(84px + env(safe-area-inset-bottom)); }
+.briefing ol, .briefing ul { margin: 0; padding-left: 1.4em; display: grid; gap: 6px; text-align: left; }
+.briefing .warning { text-align: left; }
