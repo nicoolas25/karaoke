@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { aimLine } from "./aim";
 import { Karaoke, Words } from "./Bars";
+import { follow, type Followed } from "./follow";
 import type { Play } from "./history";
-import { NextIcon, OkIcon, PauseIcon, PlayIcon, RetryIcon, SettingsIcon, SingIcon } from "./icons";
+import { DownloadIcon, NextIcon, OkIcon, PauseIcon, PlayIcon, RetryIcon, SettingsIcon, SingIcon } from "./icons";
+import { canListen, isKept, saveWantsListen, useListen, wantsListen } from "./listen";
 import { canRecord, saveWantsRecord, useRecorder, useReplay, wantsRecord } from "./recorder";
 import { syllables } from "./rhythm";
 import type { Song } from "./songs";
@@ -42,6 +44,30 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
   const recorder = useRecorder();
   const { take } = recorder;
   const replay = useReplay(take);
+
+  const [listen, setListen] = useState(() => canRecord() && wantsListen());
+  const ear = useListen();
+  const [kept, setKept] = useState(false);
+  useEffect(() => {
+    if (canListen()) isKept().then(setKept, () => {});
+  }, []);
+  // Déjà sur l'appareil : se prépare tout seul. Sinon, le téléchargement se demande.
+  useEffect(() => {
+    if (listen && kept) ear.load();
+  }, [listen, kept]);
+  /** La voix a été suivie pendant ce chant. */
+  const [heard, setHeard] = useState(false);
+  const following = useMemo(
+    () =>
+      follow(
+        (step === "done" ? sung : hidden).map((i) => lines[i].text),
+        ear.text,
+        step === "done",
+      ),
+    [ear.text, step, last],
+  );
+  const judged = following.flatMap((f, n) => (f.verdict === "attente" ? [] : [{ ...f, line: hidden[n] }]));
+
   const levels = useMemo(() => take && volumes(take.sound.getChannelData(0), take.sound.sampleRate), [take]);
   // Sans la vidéo, rien ne dit quand chaque ligne a été chantée : c'est une estimation.
   const starts = useMemo(
@@ -59,7 +85,8 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
     setStep("intro");
     setMissed(new Set());
     setArmed(false);
-    if (record) {
+    setHeard(false);
+    if (record || listen) {
       yt.player.current?.pauseVideo();
       if (!(await recorder.ask())) return;
     }
@@ -73,7 +100,12 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
     if (yt.time < cut) return setArmed(true);
     if (!armed) return;
     yt.player.current?.pauseVideo();
-    recorder.start();
+    if (record) recorder.start();
+    const stream = recorder.stream();
+    if (listen && ear.state === "ready" && stream) {
+      setHeard(true);
+      void ear.start(stream);
+    }
     setStep("sing");
   }, [yt.playing, yt.time]);
 
@@ -95,6 +127,15 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
 
   const finish = (line: number) => {
     setLast(line);
+    if (heard) {
+      const all = hidden.filter((i) => i <= line);
+      const verdicts = follow(
+        all.map((i) => lines[i].text),
+        ear.text,
+        true,
+      );
+      setMissed(new Set(all.filter((_, n) => verdicts[n].verdict === "écart")));
+    }
     setStep("done");
   };
   const toggle = (i: number) => {
@@ -103,6 +144,7 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
     setMissed(next);
   };
 
+  const preparing = listen && ear.state === "loading";
   if (step === "ready")
     return (
       <section className="lyrics briefing">
@@ -112,9 +154,11 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
           <li>Vous chantez toute la suite seul, sans musique ni paroles.</li>
           <li>Touchez « J'ai fini », puis indiquez jusqu'où vous avez chanté.</li>
           <li>
-            {record
-              ? "Réécoutez-vous avec les paroles sous les yeux, et touchez les lignes ratées."
-              : "Les paroles s'affichent : touchez les lignes ratées."}
+            {listen
+              ? "Les paroles s'affichent, avec les lignes où le site a entendu autre chose : touchez pour corriger."
+              : record
+                ? "Réécoutez-vous avec les paroles sous les yeux, et touchez les lignes ratées."
+                : "Les paroles s'affichent : touchez les lignes ratées."}
           </li>
         </ol>
         {canRecord() && (
@@ -130,10 +174,37 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
             <span>M'enregistrer pour me réécouter</span>
           </label>
         )}
+        {canRecord() && canListen() && (
+          <label className="check record">
+            <input
+              type="checkbox"
+              checked={listen}
+              onChange={(e) => {
+                setListen(e.target.checked);
+                saveWantsListen(e.target.checked);
+              }}
+            />
+            <span>Repérer mes erreurs pendant que je chante</span>
+          </label>
+        )}
+        {listen && ear.state === "ready" && <p role="status">L'écoute est prête.</p>}
+        {listen && ear.state === "failed" && (
+          <p className="error">L'écoute n'a pas pu démarrer : vous chanterez sans elle.</p>
+        )}
         <div className="warning">
           <strong>À savoir</strong>
           <ul>
-            <li>Le site ne corrige pas : c'est vous qui repérez vos erreurs.</li>
+            {listen ? (
+              <>
+                <li>Le site peut se tromper : c'est vous qui avez le dernier mot.</li>
+                <li>Votre voix est analysée sur cet appareil, elle n'est pas envoyée.</li>
+                <li>
+                  Reconnaissance vocale : <a href="https://huggingface.co/Banafo/Kroko-ASR">Kroko ASR</a> (CC BY-SA).
+                </li>
+              </>
+            ) : (
+              <li>Le site ne corrige pas : c'est vous qui repérez vos erreurs.</li>
+            )}
             {record && (
               <>
                 <li>À la réécoute, le début de chaque ligne est estimé : il peut tomber un peu à côté.</li>
@@ -142,9 +213,25 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
             )}
           </ul>
         </div>
-        <button className="main sing" disabled={!yt.ready} onClick={play}>
-          <SingIcon /> Commencer
-        </button>
+        {listen && !kept && ear.state === "off" ? (
+          <button className="main sing" onClick={ear.load}>
+            <DownloadIcon /> Télécharger l'écoute (86 Mo, une fois)
+          </button>
+        ) : (
+          <button className="main sing" disabled={!yt.ready || preparing} onClick={play}>
+            {preparing ? (
+              ear.progress > 0 && ear.progress < 0.99 ? (
+                `Téléchargement : ${Math.round(ear.progress * 100)} %`
+              ) : (
+                "Préparation de l'écoute…"
+              )
+            ) : (
+              <>
+                <SingIcon /> Commencer
+              </>
+            )}
+          </button>
+        )}
       </section>
     );
 
@@ -170,11 +257,21 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
         <h2 role="status">À vous, jusqu'à la fin !</h2>
         <p>Chantez la suite de mémoire, à votre rythme. N'attendez pas les passages sans paroles.</p>
         {recorder.state === "on" && <p className="recording">Enregistrement</p>}
+        {heard && (
+          <ol className="live" aria-live="off">
+            {judged.slice(-4).map((f) => (
+              <li key={f.line} data-verdict={f.verdict}>
+                <Words line={lines[f.line]} />
+              </li>
+            ))}
+          </ol>
+        )}
         <button
           className="main"
           onClick={() => {
             // La vidéo a pu être relancée à la main.
             yt.player.current?.pauseVideo();
+            if (heard) ear.stop();
             recorder.stop();
             setStep("where");
           }}
@@ -187,6 +284,17 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
       </section>
     );
 
+  if (step === "where" && heard && !ear.over)
+    return (
+      <section className="lyrics">
+        <p role="status">Dernières paroles…</p>
+      </section>
+    );
+
+  // La ligne en cours compte si la moitié de ses mots ont été reconnus.
+  const next = following[judged.length];
+  const count = judged.length + (next && next.words.filter((w) => w.sure).length * 2 >= next.words.length ? 1 : 0);
+  const reached = heard && count < hidden.length ? hidden[count - 1] : undefined;
   if (step === "where")
     return (
       <section className="lyrics">
@@ -194,6 +302,11 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
         <button className="main" onClick={() => finish(hidden.at(-1)!)}>
           <NextIcon /> Jusqu'à la fin
         </button>
+        {reached !== undefined && (
+          <button onClick={() => finish(reached)}>
+            <NextIcon /> Jusqu'à « {lines[reached].text} »
+          </button>
+        )}
         <p>Sinon, touchez la dernière ligne que vous avez chantée.</p>
         <ol className="sync check-lines">
           {hidden.map((i) => (
@@ -209,7 +322,7 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
 
   const good = sung.filter((i) => !missed.has(i)).length;
   const now = replay.playing && starts ? sung[starts.findLastIndex((t) => t <= replay.at + 0.3)] : undefined;
-  const listen = (from: number) => {
+  const replayFrom = (from: number) => {
     yt.player.current?.pauseVideo();
     replay.play(from);
   };
@@ -229,7 +342,9 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
         <p className="error">Le micro n'a rien enregistré. Une autre application l'utilise peut-être.</p>
       )}
       <p>
-        Touchez les paroles des lignes ratées.
+        {heard
+          ? "Les lignes où le site a entendu autre chose sont déjà cochées. Touchez une ligne pour corriger."
+          : "Touchez les paroles des lignes ratées."}
         {take && " ▶ vous amène à peu près au début d'une ligne ; ajustez avec −5 s et +5 s."}
       </p>
       <ol className="sync check-lines">
@@ -239,22 +354,23 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
               <Words line={lines[i]} />
             </button>
             {starts && (
-              <button aria-label={`Réécouter à partir de : ${lines[i].text}`} onClick={() => listen(starts[n] - 0.5)}>
+              <button aria-label={`Réécouter à partir de : ${lines[i].text}`} onClick={() => replayFrom(starts[n] - 0.5)}>
                 <PlayIcon />
               </button>
             )}
+            {heard && <Doubt {...following[n]} />}
           </li>
         ))}
       </ol>
       {take && (
         <div className="replay" role="group" aria-label="Réécoute">
-          <button aria-label="Reculer de 5 secondes" onClick={() => listen(replay.at - 5)}>
+          <button aria-label="Reculer de 5 secondes" onClick={() => replayFrom(replay.at - 5)}>
             −5 s
           </button>
-          <button className="main" onClick={() => (replay.playing ? replay.stop() : listen(replay.at))}>
+          <button className="main" onClick={() => (replay.playing ? replay.stop() : replayFrom(replay.at))}>
             {replay.playing ? <PauseIcon /> : <PlayIcon />} {replay.playing ? "Pause" : "Écouter"}
           </button>
-          <button aria-label="Avancer de 5 secondes" onClick={() => listen(replay.at + 5)}>
+          <button aria-label="Avancer de 5 secondes" onClick={() => replayFrom(replay.at + 5)}>
             +5 s
           </button>
           <small>
@@ -263,5 +379,18 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
         </div>
       )}
     </section>
+  );
+}
+
+/** Ce que le site a entendu, quand ce n'est pas clairement la ligne attendue. */
+function Doubt({ verdict, words, heard }: Followed) {
+  const unsure = words.filter((w) => !w.sure).map((w) => w.text);
+  if (!heard) return <small>Rien entendu</small>;
+  if (verdict === "bon" && !unsure.length) return null;
+  return (
+    <small>
+      {verdict === "bon" ? `À vérifier : « ${unsure.join(" ")} ». Entendu` : verdict === "flou" ? "Mal entendu" : "Entendu"}
+      {` : ${heard}`}
+    </small>
   );
 }

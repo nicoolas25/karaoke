@@ -75,7 +75,10 @@ export function useRecorder() {
   /** Coupe le micro et prépare la réécoute. */
   const stop = () => {
     const recorder = live.current;
-    if (recorder?.state !== "recording") return release();
+    if (recorder?.state !== "recording") {
+      release();
+      return setState((s) => (s === "waiting" ? "off" : s));
+    }
     setState("decoding");
     recorder.ondataavailable = async ({ data }) => {
       release();
@@ -92,7 +95,9 @@ export function useRecorder() {
     };
     recorder.stop();
   };
-  return { state, take, ask, start, stop };
+  /** Micro ouvert, pour l'écouter en même temps. */
+  const stream = () => live.current?.stream;
+  return { state, take, ask, start, stop, stream };
 }
 
 /** Lecture de l'enregistrement, à partir de n'importe quel instant. */

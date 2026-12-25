@@ -1,8 +1,12 @@
 import type { InferenceSession, Tensor } from "onnxruntime-web/wasm";
-import { BANDS, framer } from "./sons";
+import { BANDS, framer } from "./fbank";
 
 type Ort = typeof import("onnxruntime-web/wasm");
 export type Files = { encoder: Uint8Array; decoder: Uint8Array; joiner: Uint8Array; tokens: string };
+
+/** Fichiers gardés sur l'appareil. Changer ce nom les ferait tous retélécharger. */
+export const CACHE = "voix-kroko-fr-2025-08";
+export const BIG = "encoder.onnx";
 
 /** Images lues à chaque passage, et avance d'un passage au suivant (1,28 s). */
 const WINDOW = 141;

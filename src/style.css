@@ -532,3 +532,8 @@ details section { display: grid; gap: 10px; }
 .phone:not(.tv) .replay { bottom: calc(84px + env(safe-area-inset-bottom)); }
 .briefing ol, .briefing ul { margin: 0; padding-left: 1.4em; display: grid; gap: 6px; text-align: left; }
 .briefing .warning { text-align: left; }
+.live { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.live li { padding: 8px 12px; border-left: 6px solid var(--good); border-radius: 6px; background: #04124fd0; }
+.live [data-verdict="écart"] { border-color: var(--bad); color: var(--bad); }
+.live [data-verdict="flou"] { border-color: var(--diff); opacity: 0.75; }
+.check-lines small { grid-column: 1 / -1; padding: 0 12px 6px; text-shadow: 0 1px 4px var(--night); }
