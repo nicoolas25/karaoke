@@ -5,7 +5,7 @@ import { check, MOMENTS, pickGap, POINTS_PER_WORD, type Gap, type Moment, type P
 import { toWords, type Line } from "./text";
 import { analyse } from "./structure";
 import type { Song } from "./songs";
-import type { Step } from "./nav";
+import type { Settings, Step } from "./url";
 import { wikiUrl } from "./wiki";
 import type { useYouTube } from "./youtube";
 
@@ -13,6 +13,8 @@ type Props = {
   song: Song;
   yt: ReturnType<typeof useYouTube>;
   step?: Step;
+  settings: Settings;
+  onSettings: (settings: Settings) => void;
   onStep: (step: Step) => void;
   onSave: (song: Song) => void;
   onBack: () => void;
@@ -25,19 +27,17 @@ const SHORT_INTRO = 30;
 
 const PASSAGES: Record<Passage, string> = { tous: "Tous", refrain: "Refrain", couplet: "Couplet", piege: "Piège" };
 
-export function Game({ song: saved, yt, step, onStep, onSave, onBack }: Props) {
+export function Game({ song: saved, yt, step, settings, onSettings, onStep, onSave, onBack }: Props) {
   // Au choix : le texte de l'émission ou celui des paroles synchronisées.
   const song: Song = saved.plain
     ? { ...saved, lines: saved.lines.map(({ t, text, lrc }) => ({ t, text: lrc ?? text })) }
     : saved;
   const [phase, setPhase] = useState<Phase>("choose");
-  const [size, setSize] = useState(5);
-  const [moment, setMoment] = useState<Moment>("Au hasard");
-  const [passage, setPassage] = useState<Passage>("tous");
+  const { size, moment, passage, short } = settings;
+  const set = (change: Partial<Settings>) => onSettings({ ...settings, ...change });
   const [gap, setGap] = useState<Gap | null>(null);
   const [answer, setAnswer] = useState("");
   const [hint, setHint] = useState(false);
-  const [short, setShort] = useState(false);
   // Après un retour en arrière, YouTube renvoie un instant l'ancienne position.
   const armed = useRef(false);
   const bars = useRef<HTMLDivElement>(null);
@@ -104,12 +104,12 @@ export function Game({ song: saved, yt, step, onStep, onSave, onBack }: Props) {
         </div>
         <label className="size">
           Combien de mots à trouver ?
-          <input type="range" min={1} max={15} value={size} onChange={(e) => setSize(Number(e.target.value))} />
+          <input type="range" min={1} max={15} value={size} onChange={(e) => set({ size: Number(e.target.value) })} />
         </label>
         <fieldset className="moments">
           <legend>À quel moment ?</legend>
           {(Object.keys(MOMENTS) as Moment[]).map((m) => (
-            <button key={m} aria-pressed={m === moment} onClick={() => setMoment(m)}>
+            <button key={m} aria-pressed={m === moment} onClick={() => set({ moment: m })}>
               {m}
             </button>
           ))}
@@ -121,7 +121,7 @@ export function Game({ song: saved, yt, step, onStep, onSave, onBack }: Props) {
               key={p}
               aria-pressed={p === passage}
               disabled={p !== passage && !pickGap(lines, size, "Au hasard", p)}
-              onClick={() => setPassage(p)}
+              onClick={() => set({ passage: p })}
             >
               {PASSAGES[p]}
             </button>
@@ -147,7 +147,7 @@ export function Game({ song: saved, yt, step, onStep, onSave, onBack }: Props) {
           </small>
         )}
         <label className="check">
-          <input type="checkbox" checked={short} onChange={(e) => setShort(e.target.checked)} />
+          <input type="checkbox" checked={short} onChange={(e) => set({ short: e.target.checked })} />
           Démarrer {SHORT_INTRO} s avant la coupure
         </label>
         <button className="main" disabled={!yt.ready || !possible} onClick={() => onStep("play")}>

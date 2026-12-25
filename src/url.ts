@@ -1,0 +1,92 @@
+import type { Moment, Passage } from "./game";
+import type { Wanted } from "./lyrics";
+
+export type Step = "edit" | "play" | "whole";
+export type Filters = { list: "classic" | "same"; period: 0 | 1; query: string };
+export type Settings = { size: number; moment: Moment; passage: Passage; short: boolean };
+export type Target =
+  { view: "home" } | { view: "list"; filters: Filters } | { view: "find"; song: Wanted; from?: SongPage } | SongPage;
+export type SongPage = {
+  view: "song";
+  id: string;
+  wanted?: Wanted;
+  /** Tirée au hasard : on peut en tirer une autre. */
+  drawn?: boolean;
+  /** Profondeur de la page d'où l'on vient (accueil ou liste). */
+  origin: number;
+  step?: Step;
+  settings: Settings;
+};
+
+export const FILTERS: Filters = { list: "classic", period: 1, query: "" };
+export const SETTINGS: Settings = { size: 5, moment: "Au hasard", passage: "tous", short: false };
+
+const LISTS = { classic: "classique", same: "meme-chanson" };
+const STEPS = { edit: "calage", play: "jeu", whole: "entiere" };
+const MOMENTS = { "Au hasard": "", Début: "debut", Milieu: "milieu", Fin: "fin" };
+const PASSAGES = { tous: "", refrain: "refrain", couplet: "couplet", piege: "piege" };
+
+const keyOf = <K extends string>(names: Record<K, string>, name: string | null) =>
+  (Object.keys(names) as K[]).find((k) => name && names[k] === name);
+
+/** Adresse d'un écran ; les valeurs par défaut n'y figurent pas. */
+export function toUrl(page: Target): string {
+  const query = new URLSearchParams();
+  const put = (values: Record<string, string | number | false | undefined>) => {
+    for (const [key, value] of Object.entries(values)) if (value) query.set(key, String(value));
+  };
+  const song = (s?: Wanted) => put({ titre: s?.title, artiste: s?.artist, duree: s?.duration });
+
+  if (page.view === "list") {
+    const { list, period, query: search } = page.filters;
+    put({ liste: LISTS[list], periode: !period && "toujours", recherche: search });
+  }
+  if (page.view === "find") {
+    put({ ecran: "video" });
+    song(page.song);
+  }
+  if (page.view === "song") {
+    const { size, moment, passage, short } = page.settings;
+    put({ chanson: page.id });
+    song(page.wanted);
+    put({
+      ecran: page.step && STEPS[page.step],
+      mots: size !== SETTINGS.size && size,
+      moment: MOMENTS[moment],
+      passage: PASSAGES[passage],
+      intro: short && "courte",
+    });
+  }
+  return query.size ? `?${query}` : "./";
+}
+
+/** Écran décrit par une adresse ouverte directement ; l'accueil si elle n'est pas valable. */
+export function fromUrl(search: string): Target {
+  const query = new URLSearchParams(search);
+  const get = (key: string) => query.get(key) ?? "";
+  const song: Wanted | undefined = query.has("titre")
+    ? { title: get("titre"), artist: get("artiste"), duration: Number(get("duree")) || undefined }
+    : undefined;
+
+  if (/^[\w-]{11}$/.test(get("chanson"))) {
+    const size = Number(get("mots"));
+    return {
+      view: "song",
+      id: get("chanson"),
+      wanted: song,
+      origin: -1,
+      step: keyOf(STEPS, get("ecran")),
+      settings: {
+        size: Number.isInteger(size) && size >= 1 && size <= 15 ? size : SETTINGS.size,
+        moment: keyOf(MOMENTS, get("moment")) ?? SETTINGS.moment,
+        passage: keyOf(PASSAGES, get("passage")) ?? SETTINGS.passage,
+        short: get("intro") === "courte",
+      },
+    };
+  }
+  if (get("ecran") === "video" && song) return { view: "find", song };
+  const list = keyOf(LISTS, get("liste"));
+  if (list)
+    return { view: "list", filters: { list, period: get("periode") === "toujours" ? 0 : 1, query: get("recherche") } };
+  return { view: "home" };
+}

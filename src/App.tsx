@@ -6,20 +6,27 @@ import { Catalogue } from "./Catalogue";
 import type { Wanted } from "./lyrics";
 import { Setup } from "./Setup";
 import { loadSongs, saveSongs, type Song } from "./songs";
-import { useNav, type Step } from "./nav";
+import { useNav } from "./nav";
+import { FILTERS, SETTINGS, type Settings, type Step } from "./url";
 import { withShowLyrics } from "./wiki";
 import { useYouTube, videoId } from "./youtube";
 
 export function App() {
   const [songs, setSongs] = useState(loadSongs);
-  const { page, go, replace, back, backWith } = useNav();
+  const { page, go, replace, tweak, back, backWith } = useNav();
   // Chansons parmi lesquelles on tire au hasard.
   const [pool, setPool] = useState<Wanted[] | null>(null);
   // La liste reste en place derrière les autres écrans : on la retrouve telle quelle.
-  const [listed, setListed] = useState(false);
-  if (page.view === "list" && !listed) setListed(true);
+  const [filters, setFilters] = useState(page.view === "list" ? page.filters : null);
+  if (page.view === "list" && page.filters !== filters) setFilters(page.filters);
 
-  const open = (id: string, wanted?: Wanted) => go({ view: "song", id, wanted, origin: page.depth });
+  useEffect(() => {
+    const song = page.view === "song" ? (songs.find((s) => s.videoId === page.id) ?? page.wanted) : undefined;
+    document.title = song ? `${song.title} · À vous de chanter` : "À vous de chanter";
+  }, [page, songs]);
+
+  const open = (id: string, wanted?: Wanted) =>
+    go({ view: "song", id, wanted, origin: page.depth, settings: SETTINGS });
   const drawSong = (from: Wanted[]) => {
     const song = draw(from, (s) => `${s.title}|${s.artist}`);
     setPool(from);
@@ -28,6 +35,7 @@ export function App() {
       id: song.video!,
       wanted: song,
       drawn: true,
+      settings: page.view === "song" ? page.settings : SETTINGS,
       origin: page.view === "song" ? page.origin : page.depth,
     });
   };
@@ -42,10 +50,12 @@ export function App() {
     update([{ ...song, best }, ...songs.filter((s) => !same(s))]);
   };
 
-  const list = listed && (
+  const list = filters && (
     <div hidden={page.view !== "list"}>
       <Catalogue
         songs={songs}
+        filters={filters}
+        onFilter={(filters) => tweak({ view: "list", filters })}
         onPick={open}
         onFind={(song) => go({ view: "find", song })}
         onDraw={drawSong}
@@ -60,7 +70,7 @@ export function App() {
       {page.view === "home" && (
         <Home
           songs={songs}
-          onList={() => go({ view: "list" })}
+          onList={() => go({ view: "list", filters: filters ?? FILTERS })}
           onOpen={open}
           onRemove={(s) => update(songs.filter((x) => x !== s))}
         />
@@ -72,7 +82,7 @@ export function App() {
           onBack={back}
           onFound={(id) => {
             if (page.from) backWith(page.from, id);
-            else replace({ view: "song", id, wanted: page.song, origin: page.depth - 1 });
+            else replace({ view: "song", id, wanted: page.song, origin: page.depth - 1, settings: SETTINGS });
           }}
         />
       )}
@@ -83,6 +93,8 @@ export function App() {
           wanted={page.wanted}
           song={songs.find((s) => s.videoId === page.id)}
           step={page.step}
+          settings={page.settings}
+          onSettings={(settings) => tweak({ ...page, settings })}
           // Depuis le jeu, « Caler » prend sa place : on revient ensuite aux réglages.
           onStep={(step) => (page.step ? replace : go)({ ...page, step })}
           onSave={save}
@@ -98,11 +110,12 @@ export function App() {
 type HomeProps = {
   songs: Song[];
   onList: () => void;
-  onOpen: (id: string) => void;
+  onOpen: (id: string, song?: Wanted) => void;
   onRemove: (s: Song) => void;
 };
 
 function Home({ songs, onList, onOpen, onRemove }: HomeProps) {
+  const openSong = (s: Song) => onOpen(s.videoId, { title: s.title, artist: s.artist });
   return (
     <main className="home">
       <h1>À vous de chanter</h1>
@@ -115,12 +128,12 @@ function Home({ songs, onList, onOpen, onRemove }: HomeProps) {
         <>
           <div className="row">
             <h2>Mes chansons</h2>
-            <button onClick={() => onOpen(songs[Math.floor(Math.random() * songs.length)].videoId)}>Au hasard</button>
+            <button onClick={() => openSong(songs[Math.floor(Math.random() * songs.length)])}>Au hasard</button>
           </div>
           <ul className="songs">
             {songs.map((s) => (
               <li key={s.videoId}>
-                <button className="card" onClick={() => onOpen(s.videoId)}>
+                <button className="card" onClick={() => openSong(s)}>
                   <strong>{s.title}</strong>
                   <span>{s.artist}</span>
                   {s.best > 0 && <b aria-label={`Record : ${s.best} points`}>{s.best}</b>}
@@ -168,6 +181,8 @@ type ScreenProps = {
   wanted?: Wanted;
   song?: Song;
   step?: Step;
+  settings: Settings;
+  onSettings: (settings: Settings) => void;
   onStep: (step: Step) => void;
   onSave: (s: Song) => void;
   onReplace: (song: Wanted) => void;
@@ -175,7 +190,19 @@ type ScreenProps = {
   onBack: () => void;
 };
 
-function SongScreen({ id, wanted, song, step, onStep, onSave, onReplace, onRedraw, onBack }: ScreenProps) {
+function SongScreen({
+  id,
+  wanted,
+  song,
+  step,
+  settings,
+  onSettings,
+  onStep,
+  onSave,
+  onReplace,
+  onRedraw,
+  onBack,
+}: ScreenProps) {
   const yt = useYouTube(id);
   const editing = !song || step === "edit";
 
@@ -215,7 +242,16 @@ function SongScreen({ id, wanted, song, step, onStep, onSave, onReplace, onRedra
       )}
       {yt.error && <p className="error">{yt.error}</p>}
       {song && !editing ? (
-        <Game song={song} yt={yt} step={step} onStep={onStep} onSave={onSave} onBack={onBack} />
+        <Game
+          song={song}
+          yt={yt}
+          step={step}
+          settings={settings}
+          onSettings={onSettings}
+          onStep={onStep}
+          onSave={onSave}
+          onBack={onBack}
+        />
       ) : (
         <Setup
           id={id}

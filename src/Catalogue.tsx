@@ -2,12 +2,15 @@ import { useEffect, useState } from "react";
 import type { Wanted } from "./lyrics";
 import type { Song } from "./songs";
 import { normalize } from "./text";
+import type { Filters } from "./url";
 
 /** Passages dans chaque liste : [depuis toujours, depuis 2 ans]. */
 type Entry = Wanted & { classic: [number, number]; same: [number, number] };
 type Data = { updated: string; songs: Entry[] };
 type Props = {
   songs: Song[];
+  filters: Filters;
+  onFilter: (filters: Filters) => void;
   onPick: (videoId: string, song: Wanted) => void;
   onFind: (song: Wanted) => void;
   onDraw: (pool: Wanted[]) => void;
@@ -19,13 +22,15 @@ const LISTS = { classic: "Classique", same: "Même chanson" } as const;
 const PERIODS = ["Depuis toujours", "Depuis 2 ans"];
 
 /** Chansons de l'émission, les plus jouées d'abord. */
-export function Catalogue({ songs, onPick, onFind, onDraw, onBack }: Props) {
+export function Catalogue({ songs, filters, onFilter, onPick, onFind, onDraw, onBack }: Props) {
   const [data, setData] = useState<Data>();
   const [error, setError] = useState("");
-  const [query, setQuery] = useState("");
-  const [list, setList] = useState<keyof typeof LISTS>("classic");
-  const [period, setPeriod] = useState(1);
+  const { list, period, query } = filters;
   const [shown, setShown] = useState(PAGE);
+  const filter = (change: Partial<Filters>) => {
+    onFilter({ ...filters, ...change });
+    setShown(PAGE);
+  };
 
   useEffect(() => {
     fetch("catalogue.json")
@@ -62,14 +67,7 @@ export function Catalogue({ songs, onPick, onFind, onDraw, onBack }: Props) {
       <h2>Chansons de l'émission</h2>
       <div className="tabs">
         {(Object.keys(LISTS) as (keyof typeof LISTS)[]).map((l) => (
-          <button
-            key={l}
-            aria-pressed={l === list}
-            onClick={() => {
-              setList(l);
-              setShown(PAGE);
-            }}
-          >
+          <button key={l} aria-pressed={l === list} onClick={() => filter({ list: l })}>
             {LISTS[l]}
           </button>
         ))}
@@ -79,14 +77,11 @@ export function Catalogue({ songs, onPick, onFind, onDraw, onBack }: Props) {
         aria-label="Titre ou artiste"
         placeholder="Titre ou artiste"
         value={query}
-        onChange={(e) => {
-          setQuery(e.target.value);
-          setShown(PAGE);
-        }}
+        onChange={(e) => filter({ query: e.target.value })}
       />
       <div className="moments">
-        {[1, 0].map((p) => (
-          <button key={p} aria-pressed={p === period} onClick={() => setPeriod(p)}>
+        {([1, 0] as const).map((p) => (
+          <button key={p} aria-pressed={p === period} onClick={() => filter({ period: p })}>
             {PERIODS[p]}
           </button>
         ))}

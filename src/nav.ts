@@ -1,31 +1,22 @@
 import { useEffect, useRef, useState } from "react";
-import type { Wanted } from "./lyrics";
+import { fromUrl, toUrl, type SongPage, type Target } from "./url";
 
-export type Step = "edit" | "play" | "whole";
-type SongPage = {
-  view: "song";
-  id: string;
-  wanted?: Wanted;
-  /** Tirée au hasard : on peut en tirer une autre. */
-  drawn?: boolean;
-  /** Profondeur de la page d'où l'on vient (accueil ou liste). */
-  origin: number;
-  step?: Step;
-};
-type Target = { view: "home" } | { view: "list" } | { view: "find"; song: Wanted; from?: SongPage & Depth } | SongPage;
-type Depth = { depth: number };
-export type Page = Target & Depth;
+export type Page = Target & { depth: number };
 
-const read = (): Page => (history.state?.view ? history.state : { view: "home", depth: 0 });
+const read = (): Page =>
+  location.search && history.state?.view
+    ? history.state
+    : { ...fromUrl(location.search), depth: history.state?.depth ?? 0 };
+const rewrite = (page: Page) => history.replaceState(page, "", toUrl(page));
 
-/** Écran affiché, tenu dans l'historique du navigateur : ses boutons « précédent » et « suivant » le changent. */
+/** Écran affiché, tenu dans l'historique et l'adresse du navigateur : ses boutons « précédent » et « suivant » le changent. */
 export function useNav() {
   const [page, setPage] = useState(read);
   const swap = useRef<Page>(undefined);
 
   useEffect(() => {
     const sync = () => {
-      if (swap.current) history.replaceState(swap.current, "");
+      if (swap.current) rewrite(swap.current);
       swap.current = undefined;
       setPage(read());
     };
@@ -34,28 +25,35 @@ export function useNav() {
   }, []);
 
   const go = (target: Target) => {
-    history.pushState({ ...target, depth: page.depth + 1 }, "");
-    setPage(read());
+    const next = { ...target, depth: page.depth + 1 };
+    history.pushState(next, "", toUrl(next));
+    setPage(next);
     scrollTo(0, 0);
   };
   const replace = (target: Target) => {
-    history.replaceState({ ...target, depth: page.depth }, "");
-    setPage(read());
+    tweak(target);
     scrollTo(0, 0);
   };
+  /** Note un choix fait sur l'écran affiché, sans ajouter d'étape à l'historique. */
+  const tweak = (target: Target) => {
+    const next = { ...target, depth: page.depth };
+    setPage(next);
+    rewrite(next);
+  };
   /** Remonte d'un niveau ; depuis une chanson, saute les tirages précédents. */
-  const back = () => history.go((page.view === "song" && !page.step ? page.origin : page.depth - 1) - page.depth);
-  /** Revient à la chanson `from` en changeant sa vidéo. */
-  const backWith = (from: SongPage & Depth, id: string) => {
-    const depth = from.step ? from.depth - 1 : from.depth;
-    swap.current = {
-      ...from,
-      id,
-      wanted: from.wanted && { ...from.wanted, duration: undefined },
-      step: undefined,
-      depth,
-    };
+  const back = () => {
+    const depth = page.view === "song" && !page.step ? page.origin : page.depth - 1;
+    if (depth >= 0) history.go(depth - page.depth);
+    // Adresse ouverte directement : rien derrière, on remplace l'écran.
+    else if (page.view === "song" && page.step) replace({ ...page, step: undefined });
+    else replace({ view: "home" });
+  };
+  /** Revient à la chanson `from`, en changeant sa vidéo. */
+  const backWith = (from: SongPage, id: string) => {
+    const depth = page.depth - (from.step && page.depth > 1 ? 2 : 1);
+    const wanted = from.wanted && { ...from.wanted, duration: undefined };
+    swap.current = { ...from, id, wanted, step: undefined, depth };
     history.go(depth - page.depth);
   };
-  return { page, go, replace, back, backWith };
+  return { page, go, replace, tweak, back, backWith };
 }
