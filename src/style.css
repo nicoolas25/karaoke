@@ -355,11 +355,11 @@ nav:has(.display) > button { display: none; }
 .tabbar button { flex: 1; max-width: 150px; display: grid; justify-items: center; gap: 2px; min-height: 58px; padding: 7px 2px 5px; border: 0; border-radius: 0; background: none; font-size: 16px; line-height: 1; color: #bcd6ff; }
 .tabbar svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .tabbar [aria-current] { color: var(--sung); }
-.tabbar ~ main { padding-bottom: 92px; }
+.tabbar ~ main, .tabbar ~ div > main { padding-bottom: 92px; }
 @media (min-width: 900px) and (min-height: 521px) {
   .tabbar { inset: 0 0 auto; border: 0; border-bottom: 1px solid #4a8dff80; }
   .tabbar button { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 20px; }
-  .tabbar ~ main { padding: 86px 16px 32px; }
+  .tabbar ~ main, .tabbar ~ div > main { padding: 86px 16px 32px; }
 }
 
 /* Match */
