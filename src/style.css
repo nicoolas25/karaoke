@@ -195,6 +195,8 @@ rt { padding: 1px 7px 0; margin-bottom: 2px; border-radius: 7px; background: var
 
 .card small { display: block; font-family: "Inter", system-ui, sans-serif; font-size: 14px; letter-spacing: 0; text-transform: none; }
 .tabs select { min-width: 0; padding-inline: 10px; text-overflow: ellipsis; }
+.options > * + * { margin-top: 14px; }
+.options > button { width: 100%; }
 .full ol { list-style: none; margin: 14px 0 0; padding: 14px 10px; display: grid; gap: 10px; background: var(--night); border-radius: 10px; font-size: 18px; line-height: 1.4; }
 .full li { overflow-wrap: anywhere; }
 .full li:empty { height: 8px; }
@@ -262,6 +264,8 @@ h3 { margin: 0 0 6px; font-family: var(--show); font-weight: 400; font-size: 24p
 .display { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
 .display [aria-pressed="true"] { color: var(--sung); border-color: var(--sung); }
 .display [aria-disabled="true"] { opacity: 0.4; }
+.pair { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.tv[data-layout="video"] .pair { justify-content: flex-start; }
 .zoom { display: flex; align-items: center; gap: 8px; }
 .zoom output { min-width: 58px; text-align: center; }
 nav:has(.display) > button { display: none; }

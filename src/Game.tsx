@@ -22,7 +22,6 @@ import { Structure } from "./Structure";
 import type { Song, Sync } from "./songs";
 import { analyse } from "./structure";
 import type { Settings, Step } from "./url";
-import { wikiUrl } from "./wiki";
 import type { useYouTube } from "./youtube";
 
 type Props = {
@@ -44,6 +43,12 @@ type Props = {
   onBack: () => void;
 };
 const PASSAGES: Record<Passage, string> = { tous: "Tous", refrain: "Refrain", couplet: "Couplet", piege: "Piège" };
+const PASSAGE_TEXTS: Record<Passage, string> = {
+  tous: "tous les passages",
+  refrain: "refrain",
+  couplet: "couplet",
+  piege: "piège",
+};
 
 export function Game({
   song: saved,
@@ -68,6 +73,7 @@ export function Game({
     : saved;
   const { size, moment, short } = settings;
   const set = (change: Partial<Settings>) => onSettings({ ...settings, ...change });
+  const [options, setOptions] = useState(false);
   const [gap, setGap] = useState<Gap | null>(null);
   // Chaque tirage relance la chanson, même sur le même passage.
   const [round, setRound] = useState(0);
@@ -118,54 +124,9 @@ export function Game({
           <Synced sync={sync} />
           {stats && <small>{describe(stats)}</small>}
         </div>
-        {sync !== "sûr" && <button onClick={() => onSave({ ...saved, saved: Date.now() })}>Le calage est bon</button>}
         <label className="size">
           Combien de mots à trouver ?
           <input type="range" min={1} max={15} value={size} onChange={(e) => set({ size: Number(e.target.value) })} />
-        </label>
-        <fieldset className="moments">
-          <legend>À quel moment ?</legend>
-          {(Object.keys(MOMENTS) as Moment[]).map((m) => (
-            <button key={m} aria-pressed={m === moment} onClick={() => set({ moment: m })}>
-              {m}
-            </button>
-          ))}
-        </fieldset>
-        <fieldset className="moments">
-          <legend>Dans quel passage ?</legend>
-          {(Object.keys(PASSAGES) as Passage[]).map((p) => (
-            <button
-              key={p}
-              aria-pressed={p === passage}
-              disabled={p !== passage && !inPassage(p)}
-              onClick={() => set({ passage: p })}
-            >
-              {PASSAGES[p]}
-            </button>
-          ))}
-        </fieldset>
-        <Structure lines={lines} places={places} moment={moment} />
-        <button onClick={onRules}>Régler le choix des passages</button>
-        {saved.wiki && (
-          <fieldset className="tabs">
-            <legend>Quelles paroles ?</legend>
-            <button aria-pressed={!saved.plain} onClick={() => onSave({ ...saved, plain: false })}>
-              Celles de l'émission
-            </button>
-            <button aria-pressed={!!saved.plain} onClick={() => onSave({ ...saved, plain: true })}>
-              Celles du disque
-            </button>
-          </fieldset>
-        )}
-        {saved.wiki && !saved.plain && (
-          <small>
-            Texte du <a href={wikiUrl(saved.wiki)}>wiki de l'émission</a>. Les mots <mark>soulignés</mark> diffèrent du
-            disque, dont la version s'affiche au-dessus.
-          </small>
-        )}
-        <label className="check">
-          <input type="checkbox" checked={short} onChange={(e) => set({ short: e.target.checked })} />
-          Démarrer {rules.intro} s avant la coupure
         </label>
         <button className="main" disabled={!yt.ready || !possible} onClick={() => onStep("play")}>
           Chanter
@@ -173,13 +134,47 @@ export function Game({
         {!possible && (
           <p className="error">
             {candidates(lines, size, moment, passage, { asked, rules: RULES }).length
-              ? "Vos règles de coupure ne laissent aucun endroit possible. Assouplissez-les, ou remettez-les à zéro."
+              ? "Vos règles de choix des passages ne laissent aucun endroit possible. Assouplissez-les, ou remettez-les à zéro."
               : "Pas assez de paroles à cet endroit. Choisissez moins de mots ou un autre moment."}
           </p>
         )}
         <button disabled={!yt.ready || !canSingAll(lines, rules.shown)} onClick={() => onStep("whole")}>
           Chanson entière de mémoire
         </button>
+        {sync !== "sûr" && <button onClick={() => onSave({ ...saved, saved: Date.now() })}>Le calage est bon</button>}
+        <details className="options" open={options} onToggle={(e) => setOptions(e.currentTarget.open)}>
+          <summary>
+            Options : {moment.toLowerCase()}, {PASSAGE_TEXTS[passage]},{" "}
+            {short ? `${rules.intro} s avant la coupure` : "depuis le début"}
+          </summary>
+          <fieldset className="moments">
+            <legend>À quel moment ?</legend>
+            {(Object.keys(MOMENTS) as Moment[]).map((m) => (
+              <button key={m} aria-pressed={m === moment} onClick={() => set({ moment: m })}>
+                {m}
+              </button>
+            ))}
+          </fieldset>
+          <fieldset className="moments">
+            <legend>Dans quel passage ?</legend>
+            {(Object.keys(PASSAGES) as Passage[]).map((p) => (
+              <button
+                key={p}
+                aria-pressed={p === passage}
+                disabled={p !== passage && !inPassage(p)}
+                onClick={() => set({ passage: p })}
+              >
+                {PASSAGES[p]}
+              </button>
+            ))}
+          </fieldset>
+          <Structure lines={lines} places={places} moment={moment} />
+          <label className="check">
+            <input type="checkbox" checked={short} onChange={(e) => set({ short: e.target.checked })} />
+            Démarrer {rules.intro} s avant la coupure
+          </label>
+          <button onClick={onRules}>Régler le choix des passages</button>
+        </details>
         <Lyrics song={saved} />
       </section>
     );

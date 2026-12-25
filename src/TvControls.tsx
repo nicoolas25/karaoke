@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { layoutOf, LAYOUTS, ZOOM, zoomTo, type Display, type Layout } from "./display";
+import { Panel } from "./Panel";
 import { canFill, type Tv } from "./tv";
 
 type Props = { display: Display; onDisplay: (display: Display) => void };
@@ -39,13 +40,6 @@ export const DisplayChoices = ({ display, onDisplay }: Props) => (
 /** Boutons du plein écran, dans la barre d'une chanson. */
 export function TvButtons({ tv }: { tv: Tv }) {
   const [open, setOpen] = useState(false);
-  const panel = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    panel.current?.querySelector<HTMLElement>("[aria-pressed=true]")?.focus();
-    panel.current?.scrollIntoView({ block: "nearest" });
-  }, [open]);
-
   if (!canFill()) return null;
   return (
     <>
@@ -58,12 +52,9 @@ export function TvButtons({ tv }: { tv: Tv }) {
         </button>
       )}
       {tv.on && open && (
-        <div className="display" ref={panel}>
+        <Panel onClose={() => setOpen(false)}>
           <DisplayChoices display={tv.display} onDisplay={tv.setDisplay} />
-          <button className="main" onClick={() => setOpen(false)}>
-            Fermer
-          </button>
-        </div>
+        </Panel>
       )}
     </>
   );

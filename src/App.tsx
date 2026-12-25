@@ -23,6 +23,7 @@ import { loadRules, saveRules, type Rules } from "./rules";
 import { RulesPage } from "./RulesPage";
 import { Setup } from "./Setup";
 import { loadLast, saveLast } from "./last";
+import { SongMenu } from "./SongMenu";
 import { Synced } from "./Synced";
 import { syncOf, keyOf, loadSongs, saveSongs, type Song } from "./songs";
 import { useNav } from "./nav";
@@ -469,6 +470,7 @@ function SongScreen({
 }: ScreenProps) {
   const yt = useYouTube(id);
   const editing = !song || step === "edit";
+  const otherVideo = () => onReplace(song ?? wanted ?? { title: "", artist: "" });
 
   // Paroles à retélécharger, ou calage déjà fait par le site. Si on ne les retrouve pas, il reste à caler.
   const [lost, setLost] = useState(false);
@@ -504,14 +506,20 @@ function SongScreen({
         <button className="quiet" onClick={onBack}>
           ← Retour
         </button>
-        {song && !editing && (
-          <button className="quiet" onClick={() => onStep("edit")}>
-            {syncOf(entry, song) === "sûr" ? "Recaler" : "Caler"}
+        {song && !editing ? (
+          <SongMenu
+            song={song}
+            sync={syncOf(entry, song)}
+            playing={!!step}
+            onSync={() => onStep("edit")}
+            onVideo={otherVideo}
+            onSave={onSave}
+          />
+        ) : (
+          <button className="quiet" onClick={otherVideo}>
+            Changer de vidéo
           </button>
         )}
-        <button className="quiet" onClick={() => onReplace(song ?? wanted ?? { title: "", artist: "" })}>
-          Autre vidéo
-        </button>
         <TvButtons tv={tv} />
         {demo && <span className="demo">Démo : ne compte pas</span>}
       </nav>
