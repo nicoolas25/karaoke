@@ -1,38 +1,74 @@
-// Met à jour data/songs.json : chansons de l'émission et nombre de passages.
-// Données : wiki Fandom NOPLP (CC BY-SA), agrégées par github.com/MickaelFontes/noplp-stats.
-import { writeFile } from "node:fs/promises";
+// Met à jour data/songs.json : chansons de l'émission et nombre de passages, d'après le wiki Fandom NOPLP (CC BY-SA).
+// Le passé (jusqu'au 6 mai 2026) vient de data/passages-anterieurs.json, qui ne change plus : page → [artiste, classique, même chanson].
+import { readFile, writeFile } from "node:fs/promises";
+import { read, resolver, rounds } from "./wiki.mjs";
 
-const SOURCE = "https://raw.githubusercontent.com/MickaelFontes/noplp-stats/main/data/db_songs.csv";
-const RECENT_YEARS = 2;
+const json = async (name) => JSON.parse(await readFile(`data/${name}.json`, "utf8"));
+const { until, songs: past } = await json("passages-anterieurs");
+const old = (await json("songs")).songs;
 
-const parseRow = (row) =>
-  [...row.matchAll(/(?:^|,)(?:"((?:[^"]|"")*)"|([^,]*))/g)].map((m) => m[1]?.replaceAll('""', '"') ?? m[2]);
+const twoYearsBefore = (date) => `${Number(date.slice(0, 4)) - 2}${date.slice(4)}`;
+const today = new Date().toISOString().slice(0, 10);
+const start = [twoYearsBefore(today), until].sort()[0].slice(0, 7);
+const all = (await rounds(start)).filter((r) => r.date.length === 10);
+const updated = all.reduce((max, { date }) => (date > max ? date : max), "");
+const since = twoYearsBefore(updated);
 
-let res;
-for (let attempt = 1; !res?.ok && attempt <= 5; attempt++) {
-  if (attempt > 1) await new Promise((done) => setTimeout(done, 3000 * attempt));
-  res = await fetch(SOURCE, { signal: AbortSignal.timeout(30000) }).catch(() => null);
+// Une page renommée sur le wiki garde son passé et son artiste.
+const artists = { ...Object.fromEntries(Object.entries(past).map(([page, [artist]]) => [page, artist])) };
+for (const { page, artist } of old) artists[page] = artist;
+const resolve = await resolver([...Object.keys(artists), ...all.flatMap((r) => r.links)]);
+const songs = new Map();
+const song = (page) =>
+  songs.get(page) ?? songs.set(page, { page, artist: "", classic: [0, 0], same: [0, 0] }).get(page);
+for (const [page, artist] of Object.entries(artists)) song(resolve(page) ?? page).artist ||= artist;
+const inPast = new Set();
+for (const [page, [, classic, same]] of Object.entries(past)) {
+  const target = song(resolve(page) ?? page);
+  inPast.add(target.page);
+  target.classic[0] += classic;
+  target.same[0] += same;
 }
-if (!res?.ok) throw new Error(`Données indisponibles : ${res?.status}`);
-const [header, ...rows] = (await res.text()).trim().split(/\r?\n/).map(parseRow);
-if (header.slice(0, 4).join() !== "name,singer,date,category") throw new Error(`Format inattendu : ${header}`);
-
-const updated = rows.reduce((max, [, , date]) => (date > max ? date : max), "");
-const since = `${Number(updated.slice(0, 4)) - RECENT_YEARS}${updated.slice(4)}`;
 
 // Passages par liste : [depuis toujours, depuis 2 ans]. « Classique » : toutes les autres manches.
-const songs = new Map();
-for (const [page, artist, date, category] of rows) {
-  const key = `${page}|${artist}`;
-  const song = songs.get(key) ?? { page, artist, classic: [0, 0], same: [0, 0] };
-  const count = category === "Même chanson" ? song.same : song.classic;
-  count[0]++;
-  if (date > since) count[1]++;
-  songs.set(key, song);
-}
-if (![...songs.values()].some((s) => s.same[1])) throw new Error("Plus aucune « Même chanson »");
-if (songs.size < 1000) throw new Error(`Seulement ${songs.size} chansons`);
+const missing = new Set();
+for (const { date, label, links } of all)
+  for (const link of links) {
+    const page = resolve(link);
+    if (!page) {
+      missing.add(link);
+      continue;
+    }
+    const count = label === "Même chanson" ? song(page).same : song(page).classic;
+    if (date > until || !inPast.has(page)) count[0]++;
+    if (date > since) count[1]++;
+  }
 
-const lines = [...songs.values()].map((s) => JSON.stringify(s));
-await writeFile("data/songs.json", `{ "updated": "${updated}", "songs": [\n${lines.join(",\n")}\n] }\n`);
-console.log(`${songs.size} chansons, jusqu'au ${updated}`);
+// L'artiste des nouvelles chansons est dans l'introduction de leur page.
+const unknown = [...songs.values()].filter((s) => !s.artist);
+const intros = await read(
+  unknown.map((s) => s.page),
+  true,
+);
+for (const s of unknown) {
+  const line = intros[s.page]?.replace(/<[^>]+>|'{2,}/g, "").match(/Interprètes?\s*:[^\S\n]*([^\n]*)/i)?.[1] ?? "";
+  s.artist = line.replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1").trim();
+  if (!s.artist) songs.delete(s.page);
+}
+
+const list = [...songs.values()]
+  .filter((s) => s.classic[0] + s.same[0])
+  .sort((a, b) => a.page.localeCompare(b.page, "fr"));
+// Garde-fous : si le wiki change encore de format, rien n'est écrit et les données précédentes restent.
+const recent = all.filter((r) => r.date > new Date(Date.parse(today) - 60 * 864e5).toISOString().slice(0, 10));
+if (recent.length < 50) throw new Error(`Seulement ${recent.length} manches en 60 jours : format du wiki changé ?`);
+if (!recent.some((r) => r.label === "Même chanson")) throw new Error("Plus aucune « Même chanson »");
+if (list.length < old.length * 0.98) throw new Error(`Seulement ${list.length} chansons`);
+
+await writeFile(
+  "data/songs.json",
+  `{ "updated": "${updated}", "songs": [\n${list.map((s) => JSON.stringify(s)).join(",\n")}\n] }\n`,
+);
+console.log(
+  `${list.length} chansons, jusqu'au ${updated} ; nouvelles : ${unknown.length} ; pages introuvables : ${[...missing].join(", ") || "aucune"}`,
+);

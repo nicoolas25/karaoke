@@ -7,7 +7,7 @@ Karaoké d'entraînement : la musique (YouTube) et les paroles (LRCLIB) s'arrêt
     npm test
     npm run build   # site statique dans dist/
 
-La liste des chansons et leur nombre de passages viennent du [wiki Fandom NOPLP](https://n-oubliez-pas-les-paroles.fandom.com/fr/) (CC BY-SA), via [noplp-stats](https://github.com/MickaelFontes/noplp-stats). `catalogue.json` en est dérivé et reste sous CC BY-SA.
+La liste des chansons et leur nombre de passages viennent du [wiki Fandom NOPLP](https://n-oubliez-pas-les-paroles.fandom.com/fr/) (CC BY-SA), lu chaque lundi. Les passages d'avant mai 2026 (`data/passages-anterieurs.json`) ont été comptés par [noplp-stats](https://github.com/MickaelFontes/noplp-stats). `catalogue.json` en est dérivé et reste sous CC BY-SA.
 
 `data/videos.json` associe une vidéo YouTube (et sa durée) aux chansons de la liste. Pour en ajouter une : `"titre|artiste": ["identifiant", secondes]`, suivi de `true` si les paroles sont à caler à la main.
 

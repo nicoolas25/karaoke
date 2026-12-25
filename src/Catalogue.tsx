@@ -160,9 +160,9 @@ export function Catalogue({ songs, filters, onFilter, onPick, onFind, onDraw }: 
       {data && (
         <small>
           Données du <a href="https://n-oubliez-pas-les-paroles.fandom.com/fr/">wiki Fandom NOPLP</a> (
-          <a href="https://creativecommons.org/licenses/by-sa/3.0/deed.fr">CC BY-SA</a>), via{" "}
-          <a href="https://github.com/MickaelFontes/noplp-stats">noplp-stats</a>, passages comptés jusqu'au{" "}
-          {new Date(`${data.updated}T12:00`).toLocaleDateString("fr-FR")}.
+          <a href="https://creativecommons.org/licenses/by-sa/3.0/deed.fr">CC BY-SA</a>), jusqu'au{" "}
+          {new Date(`${data.updated}T12:00`).toLocaleDateString("fr-FR")}. Passages d'avant mai 2026 comptés par{" "}
+          <a href="https://github.com/MickaelFontes/noplp-stats">noplp-stats</a>.
         </small>
       )}
     </main>
