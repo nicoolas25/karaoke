@@ -5,6 +5,7 @@ import { analyse } from "./structure";
 import { Cut } from "./Cut";
 import type { Entry } from "./entries";
 import { reviewGap, type Gap } from "./game";
+import { BackIcon, DrawIcon, NextIcon, OkIcon, RetryIcon, SingIcon, SyncIcon } from "./icons";
 import {
   boardOf,
   endLevel,
@@ -144,11 +145,11 @@ function Singing(props: SingingProps) {
     <main className="stage">
       <nav className="row">
         <button className="quiet" onClick={onBack}>
-          ← Tableau
+          <BackIcon /> Tableau
         </button>
         {!fixed && (
           <button className="quiet" onClick={() => onSwap(key)}>
-            Remplacer la chanson
+            <DrawIcon /> Remplacer la chanson
           </button>
         )}
         <TvButtons tv={tv} />
@@ -182,14 +183,14 @@ function Singing(props: SingingProps) {
               </button>
               {syncOf(entry, song) !== "sûr" && (
                 <button className="quiet" onClick={() => setOffset(song.offset)}>
-                  Le calage est bon
+                  <OkIcon /> Le calage est bon
                 </button>
               )}
               <button className="quiet" onClick={() => retry("sing")}>
-                {seen ? "Rejouer autrement" : "Recommencer"}
+                <RetryIcon /> {seen ? "Rejouer autrement" : "Recommencer"}
               </button>
               <button className="quiet" onClick={() => retry("sync")}>
-                Recaler
+                <SyncIcon /> Recaler
               </button>
             </div>
           </>
@@ -204,9 +205,11 @@ function Singing(props: SingingProps) {
               <Synced sync={syncOf(entry, song)} />
             </div>
             <button className="main" onClick={() => setStep("sing")}>
-              Chanter
+              <SingIcon /> Chanter
             </button>
-            <button onClick={() => setStep("sync")}>Caler les paroles d'abord</button>
+            <button onClick={() => setStep("sync")}>
+              <SyncIcon /> Caler les paroles d'abord
+            </button>
           </section>
         )
       ) : song === null ? (
@@ -214,7 +217,7 @@ function Singing(props: SingingProps) {
           <p className="error">Les paroles de « {entry.title} » ne se chargent pas.</p>
           {!fixed && (
             <button className="main" onClick={() => onSwap(key)}>
-              Prendre une autre chanson
+              <DrawIcon /> Prendre une autre chanson
             </button>
           )}
         </section>
@@ -301,7 +304,7 @@ function Theme({ start, note, song, yt, rules, tv, again, onSeen, onMatch, onSwa
       why={`${theme}, ${gap.words.length} mots manquants.`}
     >
       <button className="main" onClick={onBack}>
-        Continuer
+        <NextIcon /> Continuer
       </button>
     </Cut>
   );
@@ -399,7 +402,7 @@ function Final({ start, note, song, yt, rules, tv, again, onSeen, onNext, onMatc
               onBack();
             }}
           >
-            S'arrêter avec {euros(gain)}
+            <OkIcon /> S'arrêter avec {euros(gain)}
           </button>
           <button
             className="main"
@@ -409,12 +412,12 @@ function Final({ start, note, song, yt, rules, tv, again, onSeen, onNext, onMatc
               setLevel(level + 1);
             }}
           >
-            Continuer
+            <NextIcon /> Continuer
           </button>
         </>
       ) : (
         <button className="main" onClick={onBack}>
-          Voir le résultat
+          <NextIcon /> Voir le résultat
         </button>
       )}
     </Cut>
@@ -425,7 +428,7 @@ const Unfit = ({ onSwap }: { onSwap: () => void }) => (
   <section className="lyrics">
     <p className="error">Cette chanson n'a pas assez de paroles pour ce tour.</p>
     <button className="main" onClick={onSwap}>
-      Prendre une autre chanson
+      <DrawIcon /> Prendre une autre chanson
     </button>
   </section>
 );

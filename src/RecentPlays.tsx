@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Play } from "./history";
+import { CountIcon, DeleteIcon, IgnoreIcon, MoreIcon } from "./icons";
 
 type Props = { plays: Play[]; onPlays: (plays: Play[]) => void };
 
@@ -56,11 +57,17 @@ export function RecentPlays({ plays, onPlays }: Props) {
         <div className="row">
           {picked.some((p) => !p.out) && (
             <button className="main" onClick={() => mark(true)}>
-              Ne pas compter
+              <IgnoreIcon /> Ne pas compter
             </button>
           )}
-          {picked.some((p) => p.out) && <button onClick={() => mark(undefined)}>Compter</button>}
-          <button onClick={remove}>Supprimer</button>
+          {picked.some((p) => p.out) && (
+            <button onClick={() => mark(undefined)}>
+              <CountIcon /> Compter
+            </button>
+          )}
+          <button className="danger" onClick={remove}>
+            <DeleteIcon /> Supprimer
+          </button>
         </div>
       )}
       <ul className="plays">
@@ -79,7 +86,11 @@ export function RecentPlays({ plays, onPlays }: Props) {
           </li>
         ))}
       </ul>
-      {recent.length > shown && <button onClick={() => setShown(shown + 20)}>Afficher plus</button>}
+      {recent.length > shown && (
+        <button onClick={() => setShown(shown + 20)}>
+          <MoreIcon /> Afficher plus
+        </button>
+      )}
     </section>
   );
 }

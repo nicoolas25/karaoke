@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { aimLine } from "./aim";
 import { Karaoke, Words } from "./Bars";
 import type { Play } from "./history";
+import { NextIcon, OkIcon, PauseIcon, PlayIcon, RetryIcon, SettingsIcon, SingIcon } from "./icons";
 import { canRecord, saveWantsRecord, useRecorder, useReplay, wantsRecord } from "./recorder";
 import { syllables } from "./rhythm";
 import type { Song } from "./songs";
@@ -142,7 +143,7 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
           </ul>
         </div>
         <button className="main sing" disabled={!yt.ready} onClick={play}>
-          Commencer
+          <SingIcon /> Commencer
         </button>
       </section>
     );
@@ -178,9 +179,11 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
             setStep("where");
           }}
         >
-          J'ai fini
+          <OkIcon /> J'ai fini
         </button>
-        <button onClick={play}>Recommencer</button>
+        <button onClick={play}>
+          <RetryIcon /> Recommencer
+        </button>
       </section>
     );
 
@@ -189,7 +192,7 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
       <section className="lyrics">
         <h2>Jusqu'où avez-vous chanté ?</h2>
         <button className="main" onClick={() => finish(hidden.at(-1)!)}>
-          Jusqu'à la fin
+          <NextIcon /> Jusqu'à la fin
         </button>
         <p>Sinon, touchez la dernière ligne que vous avez chantée.</p>
         <ol className="sync check-lines">
@@ -215,9 +218,11 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
       <h2 role="status">{`${good} lignes sur ${sung.length}, soit ${Math.round((100 * good) / sung.length)} %`}</h2>
       <div className="row">
         <button className="main" onClick={play}>
-          Recommencer
+          <RetryIcon /> Recommencer
         </button>
-        <button onClick={onBack}>Changer les réglages</button>
+        <button onClick={onBack}>
+          <SettingsIcon /> Changer les réglages
+        </button>
       </div>
       {recorder.state === "decoding" && <p role="status">Préparation de la réécoute…</p>}
       {recorder.state === "silent" && (
@@ -235,7 +240,7 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
             </button>
             {starts && (
               <button aria-label={`Réécouter à partir de : ${lines[i].text}`} onClick={() => listen(starts[n] - 0.5)}>
-                ▶
+                <PlayIcon />
               </button>
             )}
           </li>
@@ -247,7 +252,7 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
             −5 s
           </button>
           <button className="main" onClick={() => (replay.playing ? replay.stop() : listen(replay.at))}>
-            {replay.playing ? "■ Pause" : "▶ Écouter"}
+            {replay.playing ? <PauseIcon /> : <PlayIcon />} {replay.playing ? "Pause" : "Écouter"}
           </button>
           <button aria-label="Avancer de 5 secondes" onClick={() => listen(replay.at + 5)}>
             +5 s

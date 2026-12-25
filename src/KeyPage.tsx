@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { BackIcon, DeleteIcon, SaveIcon } from "./icons";
 import { saveYoutubeKey, youtubeKey } from "./youtube";
 
 /** Saisie de la clé, avec la façon de l'obtenir. */
@@ -30,7 +31,9 @@ export function KeyForm({ onSave }: { onSave: () => void }) {
           onChange={(e) => setKey(e.target.value)}
           required
         />
-        <button>Enregistrer</button>
+        <button>
+          <SaveIcon /> Enregistrer
+        </button>
       </form>
     </>
   );
@@ -43,7 +46,7 @@ export function KeyPage({ onBack }: { onBack: () => void }) {
     <main className="home">
       <nav>
         <button className="quiet" onClick={onBack}>
-          ← Retour
+          <BackIcon /> Retour
         </button>
       </nav>
       <h2>Clé YouTube</h2>
@@ -51,12 +54,13 @@ export function KeyPage({ onBack }: { onBack: () => void }) {
       <p role="status">{saved ? "Une clé est enregistrée." : "Aucune clé enregistrée."}</p>
       {saved && (
         <button
+          className="danger"
           onClick={() => {
             saveYoutubeKey("");
             setSaved(false);
           }}
         >
-          Effacer la clé
+          <DeleteIcon /> Effacer la clé
         </button>
       )}
       <KeyForm onSave={() => setSaved(true)} />

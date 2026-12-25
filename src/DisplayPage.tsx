@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { DISPLAY, isSet, layoutOf, LAYOUTS } from "./display";
+import { BackIcon, ExitFullIcon, FullIcon, UndoIcon } from "./icons";
 import { canFill, type Tv } from "./tv";
 import { DisplayChoices } from "./TvControls";
 
@@ -11,7 +12,7 @@ export function DisplayPage({ tv, onBack }: { tv: Tv; onBack: () => void }) {
     <main className="home">
       <nav>
         <button className="quiet" onClick={onBack}>
-          ← Retour
+          <BackIcon /> Retour
         </button>
       </nav>
       <h2>Disposition en plein écran</h2>
@@ -28,15 +29,19 @@ export function DisplayPage({ tv, onBack }: { tv: Tv; onBack: () => void }) {
       </div>
       {canFill() ? (
         <button className="main" onClick={tv.toggle}>
-          {tv.on ? "Quitter le plein écran" : "Passer en plein écran"}
+          {tv.on ? <ExitFullIcon /> : <FullIcon />} {tv.on ? "Quitter le plein écran" : "Passer en plein écran"}
         </button>
       ) : (
         <p>Ce navigateur ne permet pas le plein écran.</p>
       )}
-      {isSet(display) && <button onClick={() => setDisplay(DISPLAY)}>Revenir au réglage d'origine</button>}
+      {isSet(display) && (
+        <button onClick={() => setDisplay(DISPLAY)}>
+          <UndoIcon /> Revenir au réglage d'origine
+        </button>
+      )}
       <small>
-        Pendant une chanson, ces réglages sont dans « Disposition ». En plein écran, les flèches de la télécommande ou du
-        clavier passent d'un bouton à l'autre, et les touches + et − changent la taille des paroles.
+        Pendant une chanson, ces réglages sont dans « Disposition ». En plein écran, les flèches de la télécommande ou
+        du clavier passent d'un bouton à l'autre, et les touches + et − changent la taille des paroles.
       </small>
     </main>
   );

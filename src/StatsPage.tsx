@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Entry } from "./entries";
 import { DemoSwitch } from "./DemoSwitch";
 import { counted, won, type Play } from "./history";
+import { SingIcon } from "./icons";
 import { RecentPlays } from "./RecentPlays";
 import { ENOUGH, rates, weak, weekly, type Rate } from "./stats";
 import type { Filters } from "./url";
@@ -58,7 +59,9 @@ export function StatsPage({ plays: all, onPlays, demo, onDemo, entries, onFilter
                 <span>
                   <strong>{r.name}</strong> : {percent(r.won, r.total)} ({detail(r)})
                 </span>
-                <button onClick={() => train(r)}>S'entraîner</button>
+                <button onClick={() => train(r)}>
+                  <SingIcon /> S'entraîner
+                </button>
               </div>
             ))
           ) : (

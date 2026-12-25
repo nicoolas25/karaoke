@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { loadEntries, ready, type Data, type Entry } from "./entries";
 import type { Wanted } from "./lyrics";
 import { brief, effort, level, LEVELS, measure, type Stats } from "./difficulty";
+import { DrawIcon, MoreIcon } from "./icons";
 import { keyOf, syncOf, type Song } from "./songs";
 import { MySongs } from "./MySongs";
 import { Synced } from "./Synced";
@@ -167,7 +168,7 @@ export function Catalogue({ songs, onSongs, filters, onFilter, onPick, onFind, o
         <>
           {error && <p className="error">{error}</p>}
           <button className="main" disabled={!playable.length} onClick={() => onDraw(playable)}>
-            Tirer une chanson au hasard
+            <DrawIcon /> Tirer une chanson au hasard
           </button>
           {data && (
             <details>
@@ -194,7 +195,11 @@ export function Catalogue({ songs, onSongs, filters, onFilter, onPick, onFind, o
               </li>
             ))}
           </ul>
-          {found.length > shown && <button onClick={() => setShown(shown + PAGE)}>Afficher plus</button>}
+          {found.length > shown && (
+            <button onClick={() => setShown(shown + PAGE)}>
+              <MoreIcon /> Afficher plus
+            </button>
+          )}
           {data && (
             <small>
               Données du <a href="https://n-oubliez-pas-les-paroles.fandom.com/fr/">wiki Fandom NOPLP</a> (

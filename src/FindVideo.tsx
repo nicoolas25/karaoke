@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { BackIcon, PasteIcon, VideoIcon } from "./icons";
 import { KeyForm } from "./KeyPage";
 import type { Wanted } from "./lyrics";
 import { findVideo, videoId, youtubeKey } from "./youtube";
@@ -41,7 +42,7 @@ export function FindVideo({
     <main className="home">
       <nav>
         <button className="quiet" onClick={onBack}>
-          ← Retour
+          <BackIcon /> Retour
         </button>
       </nav>
       <div className="card">
@@ -56,7 +57,7 @@ export function FindVideo({
         target="_blank"
         rel="noopener"
       >
-        Chercher sur YouTube
+        <VideoIcon /> Chercher sur YouTube
       </a>
       <form
         className="row"
@@ -80,7 +81,7 @@ export function FindVideo({
               .catch(() => setStatus("Collez le lien dans le champ, puis validez."))
           }
         >
-          Coller
+          <PasteIcon /> Coller
         </button>
       </form>
       <details>

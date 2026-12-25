@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Entry } from "./entries";
+import { AddIcon, CloseIcon, DrawIcon, UndoIcon } from "./icons";
 import type { Wanted } from "./lyrics";
 import { keyOf, syncOf, type Song } from "./songs";
 import { Synced } from "./Synced";
@@ -33,7 +34,7 @@ export function MySongs({ songs, found, onSongs, entries, onOpen, onDraw }: Prop
               setRemoved(undefined);
             }}
           >
-            Annuler
+            <UndoIcon /> Annuler
           </button>
         </p>
       )}
@@ -44,7 +45,7 @@ export function MySongs({ songs, found, onSongs, entries, onOpen, onDraw }: Prop
           className="main"
           onClick={() => onDraw(found.map(({ title, artist, videoId }) => ({ title, artist, video: videoId })))}
         >
-          Tirer une chanson au hasard
+          <DrawIcon /> Tirer une chanson au hasard
         </button>
       )}
       <ul className="songs">
@@ -69,7 +70,7 @@ export function MySongs({ songs, found, onSongs, entries, onOpen, onDraw }: Prop
                 onSongs(songs.filter((x) => x !== s));
               }}
             >
-              ✕
+              <CloseIcon />
             </button>
           </li>
         ))}
@@ -94,7 +95,9 @@ function AddSong({ onAdd }: { onAdd: (id: string) => void }) {
       <label htmlFor="url">Lien de la vidéo</label>
       <div className="row">
         <input id="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Lien YouTube" required />
-        <button className="main">Ajouter</button>
+        <button className="main">
+          <AddIcon /> Ajouter
+        </button>
       </div>
       {error && <p className="error">{error}</p>}
       <a href="https://www.youtube.com/" target="_blank" rel="noopener">

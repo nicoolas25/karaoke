@@ -6,6 +6,7 @@ import { candidates, check, MOMENTS, pickGap, reviewGap, type Gap, type Moment, 
 import type { Aim, Play } from "./history";
 import { Lyrics } from "./Lyrics";
 import { brief, describe, measure } from "./difficulty";
+import { BackIcon, MemoryIcon, NextIcon, OkIcon, RetryIcon, SettingsIcon, SingIcon, SyncIcon } from "./icons";
 import { RULES, type Rules } from "./rules";
 import { Synced } from "./Synced";
 import { Structure } from "./Structure";
@@ -113,8 +114,12 @@ export function Game({
         </div>
         {sync !== "sûr" && (
           <div className="tabs">
-            <button onClick={() => onSave({ ...saved, saved: Date.now() })}>Le calage est bon</button>
-            <button onClick={() => onStep("edit")}>Caler</button>
+            <button onClick={() => onSave({ ...saved, saved: Date.now() })}>
+              <OkIcon /> Le calage est bon
+            </button>
+            <button onClick={() => onStep("edit")}>
+              <SyncIcon /> Caler
+            </button>
           </div>
         )}
         <label className="size">
@@ -126,7 +131,7 @@ export function Game({
           {size > 9 && <small>50 points au maximum, comme dans l'émission : un thème n'y dépasse pas 9 mots.</small>}
         </label>
         <button className="main sing" disabled={!yt.ready || !possible} onClick={() => onStep("play")}>
-          Chanter
+          <SingIcon /> Chanter
         </button>
         {!possible && (
           <p className="error">
@@ -136,7 +141,7 @@ export function Game({
           </p>
         )}
         <button disabled={!yt.ready || !canSingAll(lines, rules.shown)} onClick={() => onStep("whole")}>
-          Chanson entière de mémoire
+          <MemoryIcon /> Chanson entière de mémoire
         </button>
         <details className="options" open={options} onToggle={(e) => setOptions(e.currentTarget.open)}>
           <summary>
@@ -170,7 +175,9 @@ export function Game({
             <input type="checkbox" checked={short} onChange={(e) => set({ short: e.target.checked })} />
             Démarrer {rules.intro} s avant la coupure
           </label>
-          <button onClick={onRules}>Régler le choix des passages</button>
+          <button onClick={onRules}>
+            <SettingsIcon /> Régler le choix des passages
+          </button>
         </details>
         <Lyrics song={saved} />
       </section>
@@ -207,12 +214,14 @@ export function Game({
       why={`Pourquoi ici ? ${gap.why[0].toUpperCase() + gap.why.slice(1)}`}
     >
       <button className={onNext ? "" : "main"} onClick={start}>
-        Rejouer
+        <RetryIcon /> Rejouer
       </button>
-      <button onClick={onBack}>{aim ? "Retour à la révision" : "Changer les réglages"}</button>
+      <button onClick={onBack}>
+        {aim ? <BackIcon /> : <SettingsIcon />} {aim ? "Retour à la révision" : "Changer les réglages"}
+      </button>
       {onNext && (
         <button className="main" onClick={onNext}>
-          Passage suivant
+          <NextIcon /> Passage suivant
         </button>
       )}
     </Cut>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { parseLrc } from "./game";
+import { OkIcon, SearchIcon } from "./icons";
 import { byDuration, cleanTitle, findKnown, findLyrics, searchLyrics, type Track, type Wanted } from "./lyrics";
 import { Offset } from "./Offset";
 import type { Song } from "./songs";
@@ -89,7 +90,9 @@ export function Setup({ id, wanted, song, yt, onSave }: Props) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <button>Chercher</button>
+        <button>
+          <SearchIcon /> Chercher
+        </button>
       </form>
       {status && <p role="status">{status}</p>}
       {!title && !song && !wanted && yt.ready && !found.length && <p>Titre introuvable : saisissez-le ci-dessus.</p>}
@@ -126,7 +129,7 @@ export function Setup({ id, wanted, song, yt, onSave }: Props) {
           </ol>
           <Offset offset={offset} onOffset={setOffset} />
           <button className="main" onClick={save}>
-            C'est calé, jouer
+            <OkIcon /> C'est calé, jouer
           </button>
         </>
       )}

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { compare, fromFile, lastExport, merge, noteExport, toFile, unsaved, type Saved } from "./backup";
+import { AddIcon, BackIcon, CloseIcon, DeleteIcon, DownloadIcon, ShareIcon } from "./icons";
 
 type Props = { saved: Saved; onRestore: (saved: Saved) => void; onBack: () => void };
 
@@ -67,7 +68,7 @@ export function BackupPage({ saved, onRestore, onBack }: Props) {
     <main className="home">
       <nav>
         <button className="quiet" onClick={onBack}>
-          ← Retour
+          <BackIcon /> Retour
         </button>
       </nav>
       <h2>Sauvegarde</h2>
@@ -83,10 +84,12 @@ export function BackupPage({ saved, onRestore, onBack }: Props) {
       </p>
       {navigator.canShare?.({ files: [file] }) && (
         <button className="main" onClick={share}>
-          Partager ma sauvegarde
+          <ShareIcon /> Partager ma sauvegarde
         </button>
       )}
-      <button onClick={download}>Télécharger ma sauvegarde</button>
+      <button onClick={download}>
+        <DownloadIcon /> Télécharger ma sauvegarde
+      </button>
       <small>
         Le fichier contient vos chansons, calages, scores, parties, matchs et réglages. Il ne contient ni paroles,
         retéléchargées à la première ouverture de chaque chanson, ni votre clé YouTube.
@@ -121,7 +124,7 @@ export function BackupPage({ saved, onRestore, onBack }: Props) {
             . Rien n'est perdu.
           </p>
           <button className="main" onClick={() => restore(merge(saved, other), "Sauvegarde réunie avec vos données.")}>
-            Réunir
+            <AddIcon /> Réunir
           </button>
           <p>
             Remplacer efface d'abord tout ce qui est sur cet appareil
@@ -129,11 +132,14 @@ export function BackupPage({ saved, onRestore, onBack }: Props) {
               ? `, dont ${songs(change.lostSongs)}, ${games(change.lostPlays)} et ${matches(change.lostMatches)} qui ne sont pas dans la sauvegarde.`
               : "."}
           </p>
-          <button onClick={() => restore(other, "Vos données viennent maintenant de la sauvegarde.")}>
-            Tout remplacer
+          <button
+            className="danger"
+            onClick={() => restore(other, "Vos données viennent maintenant de la sauvegarde.")}
+          >
+            <DeleteIcon /> Tout remplacer
           </button>
           <button className="quiet" onClick={() => setOther(undefined)}>
-            Annuler
+            <CloseIcon /> Annuler
           </button>
         </section>
       )}

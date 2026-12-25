@@ -39,6 +39,7 @@ import { useNav } from "./nav";
 import { useTv, type Tv } from "./tv";
 import { TvButtons } from "./TvControls";
 import { DisplayPage } from "./DisplayPage";
+import { BackIcon, DrawIcon, MatchIcon, ReviewIcon, SaveIcon, VideoIcon } from "./icons";
 import { aimText, FILTERS, SETTINGS, type Settings, type Step } from "./url";
 import { withShowLyrics } from "./wiki";
 import { useYouTube } from "./youtube";
@@ -363,19 +364,22 @@ const Home = ({ due, unsaved, running, onGo, onDraw }: HomeProps) => (
     <p>La musique s'arrête, les paroles aussi. À vous de trouver la suite.</p>
     {running && (
       <button className="main" onClick={() => onGo("match")}>
-        Reprendre le match
+        <MatchIcon /> Reprendre le match
       </button>
     )}
     <button className={due > 0 && !running ? "main" : ""} onClick={() => onGo("review")}>
-      Révision du jour{due > 0 && ` (${due})`}
+      <ReviewIcon /> Révision du jour{due > 0 && ` (${due})`}
     </button>
     <button className={due || running ? "" : "main"} disabled={!onDraw} onClick={onDraw}>
-      Tirer une chanson au hasard
+      <DrawIcon /> Tirer une chanson au hasard
     </button>
     {unsaved >= REMIND && (
       <p className="warning">
         <strong>{unsaved} parties ne sont pas sauvegardées.</strong> Elles ne sont que dans ce navigateur, qui peut les
-        effacer. <button onClick={() => onGo("backup")}>Les exporter</button>
+        effacer.{" "}
+        <button onClick={() => onGo("backup")}>
+          <SaveIcon /> Les exporter
+        </button>
       </p>
     )}
   </main>
@@ -460,7 +464,7 @@ function SongScreen({
     <main className="stage">
       <nav className="row">
         <button className="quiet" onClick={onBack}>
-          ← Retour
+          <BackIcon /> Retour
         </button>
         {song && !editing ? (
           <SongMenu
@@ -473,12 +477,12 @@ function SongScreen({
           />
         ) : (
           <button className="quiet" onClick={otherVideo}>
-            Changer de vidéo
+            <VideoIcon /> Changer de vidéo
           </button>
         )}
         {onRedraw && (
           <button className="quiet" onClick={onRedraw}>
-            Autre tirage
+            <DrawIcon /> Autre tirage
           </button>
         )}
         <TvButtons tv={tv} />

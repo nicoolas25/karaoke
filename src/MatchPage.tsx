@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { loadThemes, type Entry, type Themes } from "./entries";
+import { AddIcon, BackIcon, CloseIcon, DeleteIcon, MatchIcon, OkIcon, SaveIcon, SingIcon } from "./icons";
 import {
   boardOf,
   chooseSong,
@@ -116,14 +117,14 @@ function Lobby({ results, entries, onMatch, onResults }: Props) {
                   setMe(undefined);
                 }}
               >
-                ✕
+                <CloseIcon />
               </button>
             )}
           </div>
         ))}
         {names.length < MAX_PLAYERS && (
           <button type="button" onClick={() => setNames([...names, ""])}>
-            Ajouter un joueur
+            <AddIcon /> Ajouter un joueur
           </button>
         )}
         <fieldset className="moments three">
@@ -156,7 +157,7 @@ function Lobby({ results, entries, onMatch, onResults }: Props) {
         {twice && <p className="error">Deux joueurs ont le même nom.</p>}
         {error && <p className="error">{error}</p>}
         <button className="main" disabled={!themes || twice}>
-          Commencer le match
+          <MatchIcon /> Commencer le match
         </button>
       </form>
       <HowTo />
@@ -202,10 +203,10 @@ function Lobby({ results, entries, onMatch, onResults }: Props) {
                 </summary>
                 <Summary result={r} />
                 <button
-                  className="quiet"
+                  className="quiet danger"
                   onClick={() => confirm("Supprimer ce match ?") && onResults(results.filter((o) => o !== r))}
                 >
-                  Supprimer ce match
+                  <DeleteIcon /> Supprimer ce match
                 </button>
               </details>
             ))}
@@ -243,7 +244,7 @@ function Running(props: Props & { match: Match }) {
             {board[match.pending.cell].points} points, {wordsOf(board[match.pending.cell].points)} à trouver.
           </p>
           <button className="main" disabled={!entries.length} onClick={() => onSing(match)}>
-            Chanter
+            <SingIcon /> Chanter
           </button>
         </>
       )}
@@ -277,7 +278,9 @@ function Running(props: Props & { match: Match }) {
               onClick={() => onSing(chooseSong(match, open, song))}
             />
           ))}
-          <button onClick={onBack}>← Choisir un autre thème</button>
+          <button onClick={onBack}>
+            <BackIcon /> Choisir un autre thème
+          </button>
         </>
       )}
 
@@ -299,7 +302,7 @@ function Running(props: Props & { match: Match }) {
             <p>Au tour de {name}. Ceux qui n'ont pas encore chanté restent à l'écart.</p>
           )}
           <button className="main" disabled={!entries.length} onClick={() => onSing(match)}>
-            Faire chanter {name}
+            <SingIcon /> Faire chanter {name}
           </button>
         </>
       )}
@@ -325,7 +328,9 @@ function Running(props: Props & { match: Match }) {
               ))}
             </section>
           ))}
-          <button onClick={finish}>Terminer sans finale</button>
+          <button onClick={finish}>
+            <OkIcon /> Terminer sans finale
+          </button>
         </>
       )}
 
@@ -334,7 +339,7 @@ function Running(props: Props & { match: Match }) {
           <h2>Finale de {name}</h2>
           <SongCard song={match.final!.song!} sync={syncOfSong(match.final!.song!)} />
           <button className="main" disabled={!entries.length} onClick={() => onSing(match)}>
-            {match.final!.level ? "Reprendre" : "Chanter"}
+            <SingIcon /> {match.final!.level ? "Reprendre" : "Chanter"}
           </button>
         </>
       )}
@@ -344,17 +349,17 @@ function Running(props: Props & { match: Match }) {
           <Winner match={match} />
           <Summary result={toResult(match)} />
           <button className="main" onClick={finish}>
-            Enregistrer le match
+            <SaveIcon /> Enregistrer le match
           </button>
         </>
       )}
 
       {phase !== "end" && (
         <button
-          className="quiet"
+          className="quiet danger"
           onClick={() => confirm("Abandonner ce match ? Il ne sera pas gardé.") && onMatch(null)}
         >
-          Abandonner le match
+          <DeleteIcon /> Abandonner le match
         </button>
       )}
     </>

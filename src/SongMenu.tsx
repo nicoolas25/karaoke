@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MenuIcon, SyncIcon, VideoIcon } from "./icons";
 import { Panel } from "./Panel";
 import type { Song, Sync } from "./songs";
 
@@ -18,7 +19,7 @@ export function SongMenu({ song, sync, playing, onSync, onVideo, onSave }: Props
   if (!open)
     return (
       <button className="quiet" aria-expanded={false} onClick={() => setOpen(true)}>
-        ☰ Chanson
+        <MenuIcon /> Chanson
       </button>
     );
   const choose = (plain: boolean) => onSave({ ...song, plain });
@@ -28,8 +29,12 @@ export function SongMenu({ song, sync, playing, onSync, onVideo, onSave }: Props
   };
   return (
     <Panel onClose={() => setOpen(false)}>
-      <button onClick={leave(onSync)}>{sync === "sûr" ? "Recaler" : "Caler"} ou changer les paroles</button>
-      <button onClick={leave(onVideo)}>Changer de vidéo</button>
+      <button onClick={leave(onSync)}>
+        <SyncIcon /> {sync === "sûr" ? "Recaler" : "Caler"} ou changer les paroles
+      </button>
+      <button onClick={leave(onVideo)}>
+        <VideoIcon /> Changer de vidéo
+      </button>
       {song.wiki && !playing && (
         <div className="pair" role="group" aria-label="Paroles">
           <button aria-pressed={!song.plain} onClick={() => choose(false)}>

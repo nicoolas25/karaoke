@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { layoutOf, LAYOUTS, ZOOM, zoomTo, type Display, type Layout } from "./display";
+import { DisplayIcon, ExitFullIcon, FullIcon } from "./icons";
 import { Panel } from "./Panel";
 import { canFill, type Tv } from "./tv";
 
@@ -44,11 +45,11 @@ export function TvButtons({ tv }: { tv: Tv }) {
   return (
     <>
       <button className="quiet" onClick={tv.toggle}>
-        {tv.on ? "Quitter le plein écran" : "Plein écran"}
+        {tv.on ? <ExitFullIcon /> : <FullIcon />} {tv.on ? "Quitter le plein écran" : "Plein écran"}
       </button>
       {tv.on && !open && (
         <button className="quiet" onClick={() => setOpen(true)}>
-          Disposition
+          <DisplayIcon /> Disposition
         </button>
       )}
       {tv.on && open && (

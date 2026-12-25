@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { candidates } from "./game";
+import { BackIcon, UndoIcon } from "./icons";
 import { changedIn, reset, RULES, summary, TOPICS, type Field, type Rules, type Topic } from "./rules";
 import type { Song } from "./songs";
 import { Structure } from "./Structure";
@@ -24,7 +25,7 @@ export function RulesPage({ topic, rules, onRules, songs, id, onBack }: Props) {
     <main className="home rules">
       <nav>
         <button className="quiet" onClick={onBack}>
-          ← Retour
+          <BackIcon /> Retour
         </button>
       </nav>
       <h2>{title}</h2>
@@ -59,7 +60,7 @@ export function RulesPage({ topic, rules, onRules, songs, id, onBack }: Props) {
       )}
       {own.length > 0 && (
         <button onClick={() => onRules(reset(topic, rules))}>
-          Remettre cette page à zéro ({own.length} modifié{own.length > 1 ? "s" : ""})
+          <UndoIcon /> Remettre cette page à zéro ({own.length} modifié{own.length > 1 ? "s" : ""})
         </button>
       )}
       <small>Ces réglages restent sur cet appareil. Les remettre à zéro ne touche ni vos scores ni vos calages.</small>
@@ -71,8 +72,7 @@ function Fields({ fields, rules, onRules }: { fields: Field[] } & Pick<Props, "r
   return fields.map((f) => {
     const set = (value: number | boolean) => onRules({ ...rules, [f.key]: value });
     const value = rules[f.key];
-    const show = (v: number | boolean) =>
-      "min" in f ? `${String(v).replace(".", ",")}${f.unit}` : v ? "oui" : "non";
+    const show = (v: number | boolean) => ("min" in f ? `${String(v).replace(".", ",")}${f.unit}` : v ? "oui" : "non");
     return (
       <div key={f.key} className="rule">
         <label className={"min" in f ? "size" : "check"}>
@@ -100,7 +100,7 @@ function Fields({ fields, rules, onRules }: { fields: Field[] } & Pick<Props, "r
         <small>{f.help}</small>
         {rules[f.key] !== RULES[f.key] && (
           <button className="quiet" onClick={() => set(RULES[f.key])}>
-            Remettre à {show(RULES[f.key])}
+            <UndoIcon /> Remettre à {show(RULES[f.key])}
           </button>
         )}
       </div>

@@ -1,4 +1,5 @@
 import type { Entry } from "./entries";
+import { BackIcon, SettingsIcon, SingIcon } from "./icons";
 import { BOXES, dayOf, type Item, type plan } from "./review";
 import type { Rules } from "./rules";
 import { keyOf } from "./songs";
@@ -25,7 +26,7 @@ export function ReviewPage({ today, rules, onItem, onSong, onRules, onBack }: Pr
     <main className="home">
       <nav>
         <button className="quiet" onClick={onBack}>
-          ← Retour
+          <BackIcon /> Retour
         </button>
       </nav>
       <h2>Révision du jour</h2>
@@ -37,7 +38,7 @@ export function ReviewPage({ today, rules, onItem, onSong, onRules, onBack }: Pr
             {later > 0 && `, et ${later} de plus les jours suivants`}. La musique part {rules.intro} s avant la coupure.
           </p>
           <button className="main" onClick={() => onItem(due[0])}>
-            Commencer
+            <SingIcon /> Commencer
           </button>
           <ul className="songs">
             {due.map((item) => {
@@ -101,7 +102,9 @@ export function ReviewPage({ today, rules, onItem, onSong, onRules, onBack }: Pr
           <p>
             Au plus {rules.reviewCount} passages et {rules.reviewNew} nouvelles chansons par jour.
           </p>
-          <button onClick={onRules}>Changer ces nombres</button>
+          <button onClick={onRules}>
+            <SettingsIcon /> Changer ces nombres
+          </button>
         </div>
       </details>
     </main>

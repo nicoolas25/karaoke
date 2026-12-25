@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Karaoke, Words } from "./Bars";
 import { check, type Gap } from "./game";
+import { CloseIcon, HintIcon, LockIcon, OkIcon, PlayIcon, SingIcon } from "./icons";
 import type { Song } from "./songs";
 import { toWords } from "./text";
 import type { useYouTube } from "./youtube";
@@ -110,7 +111,9 @@ export function Cut(props: Props) {
             {onRecord && <p>Sur le disque : {onRecord}</p>}
             {!won && typed.length > 0 && <p>Votre réponse : {answer}</p>}
             <div className="row">
-              <button onClick={() => playFrom(gap.t - 4)}>Écouter la suite</button>
+              <button onClick={() => playFrom(gap.t - 4)}>
+                <PlayIcon /> Écouter la suite
+              </button>
               {children}
             </div>
           </>
@@ -119,9 +122,11 @@ export function Cut(props: Props) {
             <h2>Était-ce juste, au mot près ?</h2>
             <div className="row">
               <button className="main" onClick={() => judge(true)}>
-                Juste
+                <OkIcon /> Juste
               </button>
-              <button onClick={() => judge(false)}>Faux</button>
+              <button className="danger" onClick={() => judge(false)}>
+                <CloseIcon /> Faux
+              </button>
             </div>
           </>
         ) : (
@@ -152,15 +157,17 @@ export function Cut(props: Props) {
             <div className="row">
               {props.hint && (
                 <button type="button" disabled={hint} onClick={() => setHint(true)}>
-                  {hintLabel ?? "Initiales (points ÷ 2)"}
+                  <HintIcon /> {hintLabel ?? "Initiales (points ÷ 2)"}
                 </button>
               )}
               {aloud && (
                 <button type="button" onClick={() => setPhase("judge")}>
-                  Répondu à voix haute
+                  <SingIcon /> Répondu à voix haute
                 </button>
               )}
-              <button className="main">Je bloque les paroles</button>
+              <button className="main">
+                <LockIcon /> Je bloque les paroles
+              </button>
             </div>
           </form>
         )}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { OkIcon, PlayIcon, RetryIcon } from "./icons";
 import { INTRO, sungLines } from "./match";
 import { Offset } from "./Offset";
 import type { Song } from "./songs";
@@ -70,7 +71,9 @@ export function MatchSync({ song, yt, onOffset, onDone }: Props) {
       </ol>
       <Offset offset={offset} onOffset={onOffset} />
       <div className="row">
-        <button onClick={restart}>Réécouter</button>
+        <button onClick={restart}>
+          <RetryIcon /> Réécouter
+        </button>
         {!yt.playing && (
           <button
             onClick={() => {
@@ -78,11 +81,11 @@ export function MatchSync({ song, yt, onOffset, onDone }: Props) {
               yt.player.current?.playVideo();
             }}
           >
-            Écouter plus loin
+            <PlayIcon /> Écouter plus loin
           </button>
         )}
         <button className="main" onClick={() => onDone(heard.current)}>
-          C'est calé
+          <OkIcon /> C'est calé
         </button>
       </div>
     </section>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Karaoke } from "./Bars";
+import { CloseIcon, OkIcon, UndoIcon } from "./icons";
 import type { Hole } from "./match";
 import { pace, sungLength } from "./rhythm";
 import type { Song } from "./songs";
@@ -81,9 +82,13 @@ export function SameSong({ song, holes, yt, player, goal, onSeen, onDone }: Prop
           ))}
         </ol>
         <div className="row">
-          {words < all && <button onClick={() => setWrong(undefined)}>Aucune erreur</button>}
+          {words < all && (
+            <button onClick={() => setWrong(undefined)}>
+              <UndoIcon /> Aucune erreur
+            </button>
+          )}
           <button className="main" onClick={() => onDone(words)}>
-            Valider
+            <OkIcon /> Valider
           </button>
         </div>
       </section>
@@ -111,7 +116,7 @@ export function SameSong({ song, holes, yt, player, goal, onSeen, onDone }: Prop
       </p>
       <div className="row">
         <button className="main" onClick={stop}>
-          Erreur, on arrête
+          <CloseIcon /> Erreur, on arrête
         </button>
       </div>
       {passed.length > 0 && (

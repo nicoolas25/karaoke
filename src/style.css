@@ -62,10 +62,18 @@ form.row, .add .row { flex-wrap: nowrap; }
 
 input, select, textarea, button { font-size: 17px; color: inherit; min-height: 48px; padding: 8px 16px; border-radius: 10px; }
 input, select, textarea { width: 100%; font-family: inherit; background: var(--night); border: 2px solid #4a8dff; }
-button { cursor: pointer; flex: none; font-size: 21px; background: var(--bar); border: 2px solid #8ec5ff; }
+/* Cinq sortes de boutons : jaune (l'action principale), bleu uni (les autres actions), sans contour (navigation),
+   arrondi (un choix parmi plusieurs), rouge (retirer ou effacer). Le bleu brillant reste aux chansons et aux thèmes. */
+button { cursor: pointer; flex: none; font-size: 21px; background: #0a2a9ecc; border: 2px solid #5f9dff; }
+button:is(.card, .theme) { background: var(--bar); border-color: #8ec5ff; }
+.lucide { flex: none; width: 1.1em; height: 1.1em; margin-right: 0.3em; vertical-align: -0.2em; color: var(--cyan); }
+:is(.main, .demo, .danger, [aria-pressed="true"]) > .lucide { color: inherit; }
+button > .lucide:only-child { margin: 0; }
 button:disabled { opacity: 0.5; cursor: default; }
 .main { background: linear-gradient(#fff36b, #ffd400); color: var(--night); border-color: #fff; }
 .quiet { background: #04124fb0; border-color: transparent; padding-inline: 12px; }
+.danger { color: var(--bad); border-color: var(--bad); }
+.quiet.danger { border-color: transparent; }
 :focus-visible { outline: 3px solid var(--sung); outline-offset: 2px; }
 .error { color: #ffd0d0; }
 
@@ -168,7 +176,7 @@ figcaption { display: grid; gap: 4px; font-size: 15px; }
   .stage .player { position: sticky; top: 12px; }
 }
 
-.button { display: grid; place-items: center; min-height: 48px; border-radius: 10px; border: 2px solid #fff; font: 21px var(--show); text-transform: uppercase; text-decoration: none; text-shadow: none; }
+.button { display: flex; align-items: center; justify-content: center; min-height: 48px; border-radius: 10px; border: 2px solid #fff; font: 21px var(--show); text-transform: uppercase; text-decoration: none; text-shadow: none; }
 a.main { color: var(--night); }
 .main { text-shadow: none; }
 .owned { border-color: var(--sung); }
@@ -176,6 +184,7 @@ summary { min-height: 44px; align-content: center; cursor: pointer; }
 .todo { border-style: dashed; box-shadow: none; }
 .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .tabs [aria-pressed="true"] { color: var(--sung); border-color: var(--sung); box-shadow: 0 0 14px var(--sung); }
+:is(.tabs, .three, .display) [aria-pressed] { border-radius: 99px; }
 .offset { display: grid; grid-template-columns: 56px 1fr 1fr 56px; gap: 4px 10px; align-items: center; }
 .offset output { grid-column: 1 / -1; text-align: center; }
 .offset input { grid-column: 2 / 4; min-width: 0; width: 100%; touch-action: none; }
@@ -371,7 +380,7 @@ nav:has(.display) > button { display: none; }
 /* Barre d'onglets : en bas sous le pouce, en haut sur un grand écran */
 .tabbar { position: fixed; z-index: 5; inset: auto 0 0; display: flex; justify-content: center; padding-bottom: env(safe-area-inset-bottom); background: var(--night); border-top: 1px solid #4a8dff80; }
 .tabbar button { flex: 1; max-width: 150px; display: grid; justify-items: center; gap: 2px; min-height: 58px; padding: 7px 2px 5px; border: 0; border-radius: 0; background: none; font-size: 16px; line-height: 1; color: #bcd6ff; }
-.tabbar svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tabbar svg { width: 25px; height: 25px; margin: 0; color: inherit; }
 .tabbar [aria-current] { color: var(--sung); }
 .tabbar ~ main, .tabbar ~ div > main { padding-bottom: 92px; }
 .tabbar.with-demo { flex-wrap: wrap; }
@@ -483,7 +492,7 @@ details > .tabs, details > .add { margin-top: 6px; }
 .phone:not(.tv) .stage { padding: 0 16px 104px; gap: 14px; grid-template-columns: minmax(0, 1fr); }
 .phone:not(.tv) .stage .player { width: calc(100% + 32px); margin-inline: -16px; border-radius: 0; }
 .phone:not(.tv) .stage > nav { position: fixed; z-index: 5; inset: auto 0 0; gap: 0; padding-bottom: env(safe-area-inset-bottom); background: var(--night); border-top: 1px solid #4a8dff80; }
-.phone:not(.tv) .stage > nav > button { flex: 1; min-height: 66px; padding: 4px 6px; border-radius: 0; background: none; font-size: 21px; line-height: 1.05; }
+.phone:not(.tv) .stage > nav > button { flex: 1 1 auto; min-height: 66px; padding: 4px 2px; white-space: nowrap; border-radius: 0; background: none; font-size: 21px; line-height: 1.05; }
 .phone:not(.tv) .stage > nav > .demo { order: -1; flex: 1 0 100%; text-align: center; border-radius: 0; }
 /* Le clavier ouvert, la place va aux paroles. */
 .phone:not(.tv) .stage:has(input:not([type="range"], [type="checkbox"]):focus, textarea:focus) > nav { display: none; }
@@ -492,6 +501,9 @@ details > .tabs, details > .add { margin-top: 6px; }
 .phone:not(.tv) .stage .pair { display: grid; grid-template-columns: 1fr 1fr; }
 .phone:not(.tv) .stage .pair button { padding-inline: 6px; font-size: 22px; }
 
+/* L'icône au-dessus du nom, comme dans les onglets. */
+.phone:not(.tv) .stage > nav:not(:has(.display)) > button { display: grid; justify-items: center; align-content: center; gap: 4px; }
+.phone:not(.tv) .stage > nav > button > .lucide { width: 26px; height: 26px; margin: 0; }
 .phone:not(.tv) .sing:disabled { opacity: 1; filter: saturate(0.5) brightness(0.7); }
 .phone:not(.tv) .choose .tabs { grid-template-columns: 1.7fr 1fr; }
 .phone:not(.tv) .choose .tabs button { padding-inline: 6px; font-size: 22px; }
@@ -500,6 +512,7 @@ details > .tabs, details > .add { margin-top: 6px; }
   .phone:not(.tv) .stage { padding-top: 12px; grid-template-columns: 1fr 1.2fr; }
   .phone:not(.tv) .stage .player { width: 100%; margin: 0; border-radius: 10px; }
   .phone:not(.tv) :is(.tabbar, .stage > nav) > button { min-height: 54px; }
+  .phone:not(.tv) .stage > nav:not(:has(.display)) > button { grid-auto-flow: column; justify-content: center; align-items: center; gap: 8px; }
   .phone:not(.tv) .sing { bottom: calc(58px + env(safe-area-inset-bottom)); min-height: 56px; }
 }
 
