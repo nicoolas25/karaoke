@@ -44,20 +44,19 @@ type Options = {
   asked?: string[];
   /** Dernières lignes des passages déjà joués. */
   played?: Set<number>;
-  random?: () => number;
 };
 
 /**
- * Choisit les mots à deviner. Comme dans l'émission, ils finissent avec une ligne ;
+ * Passages que le tirage peut donner à deviner. Comme dans l'émission, ils finissent avec une ligne ;
  * ils n'ont jamais été chantés plus tôt. Les passages demandés dans l'émission passent d'abord.
  */
-export function pickGap(
+export function candidates(
   lines: Line[],
   size: number,
   moment: Moment,
   passage: Passage = "tous",
-  { asked = [], played = new Set(), random = Math.random }: Options = {},
-): Gap | null {
+  { asked = [], played = new Set() }: Options = {},
+) {
   const kinds = analyse(lines);
   const rate = pace(lines);
   const words = lines.flatMap((l, line) =>
@@ -99,32 +98,42 @@ export function pickGap(
       (w.line === end.line ? 3 : 1) *
       (breath(end.line) >= usual ? 3 : 1) *
       (place < 0.08 ? 0.1 : place < 0.6 ? 1 : 0.3);
-    return [{ start, end, chosen, known, weight }];
+    return [{ line: w.line, last: end.line, from: w.from, words: chosen.map((c) => c.text), known, weight }];
   });
 
   // À défaut de passage dans la partie demandée, on prend au plus près.
   const [from, to] = MOMENTS[moment];
   const away = (c: (typeof all)[number]) => {
-    const place = c.chosen[0].line / lines.length;
+    const place = c.line / lines.length;
     return Math.max(from - place, place - to, 0);
   };
   const nearest = Math.min(...all.map(away));
   const near = all.filter((c) => away(c) <= (nearest && nearest + 0.05));
   const known = near.filter((c) => c.known);
-  const pool = known.length ? known.map((c) => ({ ...c, weight: 1 })) : near;
+  return known.length ? known.map((c) => ({ ...c, weight: 1 })) : near;
+}
 
+/** Tire au sort les mots à deviner. */
+export function pickGap(
+  lines: Line[],
+  size: number,
+  moment: Moment,
+  passage: Passage = "tous",
+  { random = Math.random, ...options }: Options & { random?: () => number } = {},
+): Gap | null {
+  const pool = candidates(lines, size, moment, passage, options);
   let draw = random() * pool.reduce((sum, c) => sum + c.weight, 0);
   const pick = pool.find((c) => (draw -= c.weight) < 0) ?? pool.at(-1);
   if (!pick) return null;
-  const [{ line, from: before }] = pick.chosen;
-  const part = syllables(toWords(lines[line].text).slice(0, before).join(" ")) / syllables(lines[line].text);
+  const { line, from, words, known } = pick;
+  const part = syllables(toWords(lines[line].text).slice(0, from).join(" ")) / syllables(lines[line].text);
   return {
     line,
-    from: before,
-    words: pick.chosen.map((c) => c.text),
-    spans: pick.end.line - line + 1,
-    t: lines[line].t + sungLength(lines, line, rate) * part,
-    asked: pick.known,
+    from,
+    words,
+    spans: pick.last - line + 1,
+    t: lines[line].t + sungLength(lines, line, pace(lines)) * part,
+    asked: known,
   };
 }
 

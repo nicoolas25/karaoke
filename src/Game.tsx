@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Karaoke, Words } from "./Bars";
 import { canSingAll, WholeSong } from "./WholeSong";
-import { check, MOMENTS, pickGap, POINTS_PER_WORD, type Gap, type Moment, type Passage } from "./game";
+import { candidates, check, MOMENTS, pickGap, POINTS_PER_WORD, type Gap, type Moment, type Passage } from "./game";
 import { Lyrics } from "./Lyrics";
 import { toWords, type Line } from "./text";
 import { analyse } from "./structure";
@@ -92,7 +92,9 @@ export function Game({ song: saved, yt, step, settings, onSettings, onStep, onSa
   if (step === "whole" && canSingAll(lines)) return <WholeSong song={song} yt={yt} onBack={onBack} />;
 
   if (phase === "choose" || !gap) {
-    const possible = pickGap(lines, size, moment, passage) !== null;
+    const fresh = candidates(lines, size, moment, passage, { asked, played: played.current });
+    const places = fresh.length ? fresh : candidates(lines, size, moment, passage, { asked });
+    const possible = places.length > 0;
     return (
       <section className="choose">
         <div className="theme">
@@ -128,8 +130,7 @@ export function Game({ song: saved, yt, step, settings, onSettings, onStep, onSa
             </button>
           ))}
         </fieldset>
-        <Structure lines={lines} />
-        {passage === "piege" && <p>Un refrain dont les mots changent.</p>}
+        <Structure lines={lines} places={places} moment={moment} />
         {saved.wiki && (
           <fieldset className="tabs">
             <legend>Quelles paroles ?</legend>
@@ -268,11 +269,39 @@ export function Game({ song: saved, yt, step, settings, onSettings, onStep, onSa
 }
 
 /** La chanson d'un coup d'œil, du début à la fin : un trait par ligne, coloré selon le passage. */
-const Structure = ({ lines }: { lines: Line[] }) => (
-  <div className="structure" role="img" aria-label="Position des refrains dans la chanson">
-    {analyse(lines).map((kind, i) => kind && <i key={i} className={kind} />)}
-  </div>
-);
+type Places = ReturnType<typeof candidates>;
+
+/** La chanson du début à la fin, une barre par ligne : les hautes peuvent tomber dans la partie manquante. */
+const Structure = ({ lines, places, moment }: { lines: Line[]; places: Places; moment: Moment }) => {
+  const kinds = analyse(lines);
+  const inGap = (i: number) => places.some((p) => p.line <= i && i <= p.last);
+  const count = places.length;
+  const [from, to] = MOMENTS[moment];
+  const moved = count > 0 && !places.some(({ line }) => line >= from * lines.length && line <= to * lines.length);
+  return (
+    <figure>
+      <div className="structure" role="img" aria-label="La chanson, du début à la fin">
+        {kinds.map((kind, i) => kind && <i key={i} className={`${kind} ${inGap(i) ? "possible" : ""}`} />)}
+      </div>
+      <figcaption>
+        <strong>
+          {count > 1 && `Partie manquante : ${count} endroits possibles, en barres hautes`}
+          {count === 1 && "Partie manquante : un seul endroit possible, en barre haute"}
+        </strong>
+        {moved && <span>Rien de nouveau à deviner à ce moment-là : la coupure se fera au plus près.</span>}
+        <span className="legend">
+          <i className="couplet" /> Couplet
+          <i className="refrain" /> Refrain
+          {kinds.includes("piege") && (
+            <>
+              <i className="piege" /> Piège : refrain dont les mots changent
+            </>
+          )}
+        </span>
+      </figcaption>
+    </figure>
+  );
+};
 
 const Confetti = () => (
   <div className="confetti" aria-hidden>

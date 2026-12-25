@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { check, parseLrc, pickGap } from "./game";
+import { candidates, check, parseLrc, pickGap } from "./game";
 import { analyse, isFiller } from "./structure";
 import { cleanTitle } from "./lyrics";
 import { videoId } from "./youtube";
@@ -36,6 +36,12 @@ test("pickGap donne le bon nombre de mots et finit avec une ligne", () => {
       expect(gap.t).toBeLessThan(poem[gap.line].t + 4);
     }
   expect(pickGap([], 2, "Fin")).toBeNull();
+});
+
+test("candidates annonce les endroits où pickGap peut couper", () => {
+  const places = candidates(poem, 4, "Milieu").map((c) => c.line);
+  for (const r of draws) expect(places).toContain(pickGap(poem, 4, "Milieu", "tous", { random: () => r })!.line);
+  expect(candidates(poem, 3, "Au hasard", "tous", { asked: ["emporte mon vieux"] }).map((c) => c.line)).toEqual([2]);
 });
 
 test("les passages de l'émission passent d'abord, puis ceux qui n'ont pas été joués", () => {
