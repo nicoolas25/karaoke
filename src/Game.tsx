@@ -5,11 +5,19 @@ import { check, MOMENTS, pickGap, POINTS_PER_WORD, type Gap, type Moment, type P
 import { toWords, type Line } from "./text";
 import { analyse } from "./structure";
 import type { Song } from "./songs";
+import type { Step } from "./nav";
 import { wikiUrl } from "./wiki";
 import type { useYouTube } from "./youtube";
 
-type Props = { song: Song; yt: ReturnType<typeof useYouTube>; onSave: (song: Song) => void };
-type Phase = "choose" | "sing" | "guess" | "result" | "whole";
+type Props = {
+  song: Song;
+  yt: ReturnType<typeof useYouTube>;
+  step?: Step;
+  onStep: (step: Step) => void;
+  onSave: (song: Song) => void;
+  onBack: () => void;
+};
+type Phase = "choose" | "sing" | "guess" | "result";
 
 /** La pause YouTube n'est pas instantanée : on coupe un peu avant. */
 const LEAD = 0.25;
@@ -17,7 +25,7 @@ const SHORT_INTRO = 30;
 
 const PASSAGES: Record<Passage, string> = { tous: "Tous", refrain: "Refrain", couplet: "Couplet", piege: "Piège" };
 
-export function Game({ song: saved, yt, onSave }: Props) {
+export function Game({ song: saved, yt, step, onStep, onSave, onBack }: Props) {
   // Au choix : le texte de l'émission ou celui des paroles synchronisées.
   const song: Song = saved.plain
     ? { ...saved, lines: saved.lines.map(({ t, text, lrc }) => ({ t, text: lrc ?? text })) }
@@ -71,7 +79,16 @@ export function Game({ song: saved, yt, onSave }: Props) {
     playFrom(short ? next.t - SHORT_INTRO : -offset);
   };
 
-  if (phase === "whole") return <WholeSong song={song} yt={yt} onBack={() => setPhase("choose")} />;
+  // L'étape vient de l'historique du navigateur : y entrer lance le jeu, en sortir revient aux réglages.
+  useEffect(() => {
+    if (step === "play" && phase === "choose" && yt.ready) start();
+    if (step !== "play" && phase !== "choose") {
+      yt.player.current?.pauseVideo();
+      setPhase("choose");
+    }
+  }, [step, yt.ready]);
+
+  if (step === "whole" && canSingAll(lines)) return <WholeSong song={song} yt={yt} onBack={onBack} />;
 
   if (phase === "choose" || !gap) {
     const possible = pickGap(lines, size, moment, passage) !== null;
@@ -133,13 +150,13 @@ export function Game({ song: saved, yt, onSave }: Props) {
           <input type="checkbox" checked={short} onChange={(e) => setShort(e.target.checked)} />
           Démarrer {SHORT_INTRO} s avant la coupure
         </label>
-        <button className="main" disabled={!yt.ready || !possible} onClick={start}>
+        <button className="main" disabled={!yt.ready || !possible} onClick={() => onStep("play")}>
           Chanter
         </button>
         {!possible && (
           <p className="error">Pas assez de paroles à cet endroit. Choisissez moins de mots ou un autre moment.</p>
         )}
-        <button disabled={!yt.ready || !canSingAll(lines)} onClick={() => setPhase("whole")}>
+        <button disabled={!yt.ready || !canSingAll(lines)} onClick={() => onStep("whole")}>
           Chanson entière de mémoire
         </button>
       </section>
@@ -192,14 +209,7 @@ export function Game({ song: saved, yt, onSave }: Props) {
               <button className="main" onClick={start}>
                 Rejouer
               </button>
-              <button
-                onClick={() => {
-                  yt.player.current?.pauseVideo();
-                  setPhase("choose");
-                }}
-              >
-                Changer les réglages
-              </button>
+              <button onClick={onBack}>Changer les réglages</button>
             </div>
           </>
         ) : (

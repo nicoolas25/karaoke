@@ -37,7 +37,8 @@ export function WholeSong({ song, yt, onBack }: Props) {
     yt.player.current?.seekTo(0, true);
     yt.player.current?.playVideo();
   };
-  useEffect(play, []);
+  useEffect(play, [yt.ready]);
+  useEffect(() => () => yt.player.current?.pauseVideo(), []);
   useEffect(() => {
     if (yt.playing && yt.time - offset < start) setArmed(true);
   }, [yt.playing, yt.time]);
@@ -75,14 +76,7 @@ export function WholeSong({ song, yt, onBack }: Props) {
           <button className="main" onClick={play}>
             Recommencer
           </button>
-          <button
-            onClick={() => {
-              yt.player.current?.pauseVideo();
-              onBack();
-            }}
-          >
-            Changer les réglages
-          </button>
+          <button onClick={onBack}>Changer les réglages</button>
         </div>
         {heard.length > 0 && <p>Touchez les lignes ratées.</p>}
         {list(heard)}

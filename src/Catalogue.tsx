@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { FindVideo } from "./FindVideo";
 import type { Wanted } from "./lyrics";
 import type { Song } from "./songs";
 import { normalize } from "./text";
@@ -10,6 +9,7 @@ type Data = { updated: string; songs: Entry[] };
 type Props = {
   songs: Song[];
   onPick: (videoId: string, song: Wanted) => void;
+  onFind: (song: Wanted) => void;
   onDraw: (pool: Wanted[]) => void;
   onBack: () => void;
 };
@@ -19,14 +19,13 @@ const LISTS = { classic: "Classique", same: "Même chanson" } as const;
 const PERIODS = ["Depuis toujours", "Depuis 2 ans"];
 
 /** Chansons de l'émission, les plus jouées d'abord. */
-export function Catalogue({ songs, onPick, onDraw, onBack }: Props) {
+export function Catalogue({ songs, onPick, onFind, onDraw, onBack }: Props) {
   const [data, setData] = useState<Data>();
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [list, setList] = useState<keyof typeof LISTS>("classic");
   const [period, setPeriod] = useState(1);
   const [shown, setShown] = useState(PAGE);
-  const [picked, setPicked] = useState<Entry>();
 
   useEffect(() => {
     fetch("catalogue.json")
@@ -40,11 +39,8 @@ export function Catalogue({ songs, onPick, onDraw, onBack }: Props) {
     const song = owned(e);
     if (song) onPick(song.videoId, e);
     else if (e.video) onPick(e.video, e);
-    else setPicked(e);
+    else onFind(e);
   };
-
-  if (picked)
-    return <FindVideo auto song={picked} onFound={(id) => onPick(id, picked)} onBack={() => setPicked(undefined)} />;
 
   const found = (data?.songs ?? [])
     .filter((e) => e[list][period] > 0 && normalize(e.title + e.artist).includes(normalize(query)))
