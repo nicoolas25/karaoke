@@ -388,11 +388,11 @@ details section { display: grid; gap: 10px; }
 .plays .check { justify-content: flex-start; padding: 6px 0; }
 .plays .out { opacity: 0.55; }
 @media (min-width: 900px) and (min-height: 521px) {
-  .tabbar { inset: 0 0 auto; border: 0; border-bottom: 1px solid #4a8dff80; }
-  .tabbar button { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 20px; }
-  .tabbar ~ main, .tabbar ~ div > main { padding: 86px 16px 32px; }
-  .tabbar .demo { order: 1; }
-  .tabbar.with-demo ~ main, .tabbar.with-demo ~ div > main { padding: 122px 16px 32px; }
+  :root:not(.phone) .tabbar { inset: 0 0 auto; border: 0; border-bottom: 1px solid #4a8dff80; }
+  :root:not(.phone) .tabbar button { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 20px; }
+  :root:not(.phone) .tabbar ~ main, :root:not(.phone) .tabbar ~ div > main { padding: 86px 16px 32px; }
+  :root:not(.phone) .tabbar .demo { order: 1; }
+  :root:not(.phone) .tabbar.with-demo ~ main, :root:not(.phone) .tabbar.with-demo ~ div > main { padding: 122px 16px 32px; }
 }
 
 /* Match */
@@ -443,7 +443,7 @@ details > .tabs, details > .add { margin-top: 6px; }
   .tv .sync-step .sync button { height: 100%; }
 }
 
-.state { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; }
+.state { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; }
 .state dt { opacity: 0.8; }
 .state dd { margin: 0; text-align: right; }
 .state small { display: block; }
@@ -454,48 +454,56 @@ details > .tabs, details > .add { margin-top: 6px; }
 .recording::before { content: "● "; color: var(--bad); }
 .check-lines li:has(button + button) { display: grid; grid-template-columns: 1fr 56px; gap: 6px; }
 
-/* Téléphone : tout est plus grand, et les boutons d'une chanson sont en bas, sous le pouce. */
-@media (max-width: 700px) {
-  :root:not(.tv) { font-size: 19px; }
-  :root:not(.tv) :is(input, select, textarea) { font-size: 19px; min-height: 56px; }
-  :root:not(.tv) input[type="range"] { min-height: 44px; }
-  :root:not(.tv) button { font-size: 24px; min-height: 56px; }
-  :root:not(.tv) :is(small, .card small, .board small, .size small, figcaption, .ranking thead) { font-size: 17px; line-height: 1.35; }
-  :root:not(.tv) .check input { width: 30px; min-height: 30px; }
-  :root:not(.tv) :is(.moments, .three) button { font-size: 21px; }
-  :root:not(.tv) .button { font-size: 24px; min-height: 56px; }
-  :root:not(.tv) .synced { font-size: 18px; }
-  main { gap: 20px; }
-  h2 { font-size: 34px; }
-  h3 { font-size: 28px; }
-  summary { min-height: 52px; }
-  .theme { font-size: 28px; }
-  .card strong, .settings .card strong { font-size: 34px; }
-  .card span { font-size: 24px; }
-  .rules summary, .size { font-size: 26px; }
-  .songs { gap: 18px; }
+/* Téléphone (classe posée par src/phone.ts) : tout est plus grand, et les boutons d'une chanson sont en bas, sous le pouce. */
+.phone:not(.tv) { zoom: var(--z); font-size: 22px; }
+.phone:not(.tv) body { min-height: calc(100dvh / var(--z)); }
+.phone:not(.tv) h1 { font-size: clamp(54px, calc(16vw / var(--z)), 96px); }
+.phone:not(.tv) .player { max-height: calc(50dvh / var(--z)); }
+.phone:not(.tv) :is(input, select, textarea) { font-size: 22px; min-height: 56px; }
+.phone:not(.tv) input[type="range"] { min-height: 44px; }
+.phone:not(.tv) button { font-size: 27px; min-height: 60px; }
+.phone:not(.tv) :is(small, .card small, .board small, .size small, figcaption, .ranking thead) { font-size: 19px; line-height: 1.35; }
+.phone:not(.tv) .check input { width: 30px; min-height: 30px; }
+.phone:not(.tv) :is(.moments, .three) button { font-size: 23px; }
+.phone:not(.tv) .button { font-size: 27px; min-height: 60px; }
+.phone:not(.tv) .synced { font-size: 20px; }
+.phone:not(.tv) main { gap: 20px; }
+.phone:not(.tv) h2 { font-size: 36px; }
+.phone:not(.tv) h3 { font-size: 30px; }
+.phone:not(.tv) summary { min-height: 52px; }
+.phone:not(.tv) .theme { font-size: 30px; }
+.phone:not(.tv) .card strong, .phone:not(.tv) .settings .card strong { font-size: 37px; }
+.phone:not(.tv) .card span { font-size: 27px; }
+.phone:not(.tv) .rules summary, .phone:not(.tv) .size { font-size: 29px; }
+.phone:not(.tv) .songs { gap: 18px; }
 
-  :root:not(.tv) .tabbar button { min-height: 66px; font-size: 18px; }
-  :root:not(.tv) .tabbar .demo { min-height: 44px; }
-  .tabbar svg { width: 28px; height: 28px; }
-  .tabbar ~ main, .tabbar ~ div > main { padding-bottom: 104px; }
-  .tabbar.with-demo ~ main, .tabbar.with-demo ~ div > main { padding-bottom: 150px; }
+.phone:not(.tv) .tabbar button { min-height: 68px; font-size: 20px; }
+.phone:not(.tv) .tabbar .demo { min-height: 44px; }
+.phone:not(.tv) .tabbar svg { width: 28px; height: 28px; }
+.phone:not(.tv) .tabbar ~ main, .phone:not(.tv) .tabbar ~ div > main { padding-bottom: 104px; }
+.phone:not(.tv) .tabbar.with-demo ~ main, .phone:not(.tv) .tabbar.with-demo ~ div > main { padding-bottom: 150px; }
 
-  :root:not(.tv) .stage { padding: 0 16px 104px; gap: 14px; grid-template-columns: minmax(0, 1fr); }
-  :root:not(.tv) .stage .player { width: calc(100% + 32px); margin-inline: -16px; border-radius: 0; }
-  :root:not(.tv) .stage > nav { position: fixed; z-index: 5; inset: auto 0 0; gap: 0; padding-bottom: env(safe-area-inset-bottom); background: var(--night); border-top: 1px solid #4a8dff80; }
-  :root:not(.tv) .stage > nav > button { flex: 1; min-height: 66px; padding: 4px 6px; border-radius: 0; background: none; font-size: 21px; line-height: 1.05; }
-  :root:not(.tv) .stage > nav > .demo { order: -1; flex: 1 0 100%; text-align: center; border-radius: 0; }
-  /* Le clavier ouvert, la place va aux paroles. */
-  :root:not(.tv) .stage:has(input:not([type="range"], [type="checkbox"]):focus, textarea:focus) > nav { display: none; }
-  /* Menu ouvert : un choix par ligne. */
-  :root:not(.tv) .stage .display { flex: 1; display: grid; gap: 10px; padding: 14px 16px; }
-  :root:not(.tv) .stage .pair { display: grid; grid-template-columns: 1fr 1fr; }
-  :root:not(.tv) .stage .pair button { padding-inline: 6px; font-size: 22px; }
+.phone:not(.tv) .stage { padding: 0 16px 104px; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.phone:not(.tv) .stage .player { width: calc(100% + 32px); margin-inline: -16px; border-radius: 0; }
+.phone:not(.tv) .stage > nav { position: fixed; z-index: 5; inset: auto 0 0; gap: 0; padding-bottom: env(safe-area-inset-bottom); background: var(--night); border-top: 1px solid #4a8dff80; }
+.phone:not(.tv) .stage > nav > button { flex: 1; min-height: 66px; padding: 4px 6px; border-radius: 0; background: none; font-size: 24px; line-height: 1.05; }
+.phone:not(.tv) .stage > nav > .demo { order: -1; flex: 1 0 100%; text-align: center; border-radius: 0; }
+/* Le clavier ouvert, la place va aux paroles. */
+.phone:not(.tv) .stage:has(input:not([type="range"], [type="checkbox"]):focus, textarea:focus) > nav { display: none; }
+/* Menu ouvert : un choix par ligne. */
+.phone:not(.tv) .stage .display { flex: 1; display: grid; gap: 10px; padding: 14px 16px; }
+.phone:not(.tv) .stage .pair { display: grid; grid-template-columns: 1fr 1fr; }
+.phone:not(.tv) .stage .pair button { padding-inline: 6px; font-size: 22px; }
 
-  :root:not(.tv) .sing:disabled { opacity: 1; filter: saturate(0.5) brightness(0.7); }
-  :root:not(.tv) .choose .tabs button { padding-inline: 6px; font-size: 22px; }
-  :root:not(.tv) .sing { position: sticky; z-index: 2; bottom: calc(76px + env(safe-area-inset-bottom)); min-height: 66px; font-size: 30px; box-shadow: 0 0 0 8px #0a2ba8a0; }
+.phone:not(.tv) .sing:disabled { opacity: 1; filter: saturate(0.5) brightness(0.7); }
+.phone:not(.tv) .choose .tabs { grid-template-columns: 1.7fr 1fr; }
+.phone:not(.tv) .choose .tabs button { padding-inline: 6px; font-size: 24px; }
+.phone:not(.tv) .sing { position: sticky; z-index: 2; bottom: calc(76px + env(safe-area-inset-bottom)); min-height: 66px; font-size: 34px; box-shadow: 0 0 0 8px #0a2ba8a0; }
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 600px) {
+  .phone:not(.tv) .stage { padding-top: 12px; grid-template-columns: 1fr 1.2fr; }
+  .phone:not(.tv) .stage .player { width: 100%; margin: 0; border-radius: 10px; }
+  .phone:not(.tv) :is(.tabbar, .stage > nav) > button { min-height: 54px; }
+  .phone:not(.tv) .sing { bottom: calc(58px + env(safe-area-inset-bottom)); min-height: 56px; }
 }
 
 /* Écran peu haut (téléphone couché, télé en 960×540) : « Chanter » reste visible. */

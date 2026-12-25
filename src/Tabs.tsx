@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useUpdate } from "./update";
 import type { Target } from "./url";
 
 export type Tab = "home" | "list" | "match" | "stats" | "more";
@@ -27,8 +28,15 @@ export const tabOf = (page: Target): Tab | null => {
 type Props = { current: Tab; onTab: (tab: Tab) => void; demo: boolean; onDemo: (on: boolean) => void };
 
 /** Barre d'onglets : en bas sur un téléphone, en haut sur un grand écran. */
-export const Tabs = ({ current, onTab, demo, onDemo }: Props) => (
-  <nav className={demo ? "tabbar with-demo" : "tabbar"} aria-label="Navigation principale">
+export const Tabs = ({ current, onTab, demo, onDemo }: Props) => {
+  const update = useUpdate();
+  return (
+  <nav className={demo || update ? "tabbar with-demo" : "tabbar"} aria-label="Navigation principale">
+    {update && !demo && (
+      <button className="demo" onClick={() => location.reload()}>
+        Nouvelle version en ligne. Recharger
+      </button>
+    )}
     {demo && (
       <button className="demo" onClick={() => onDemo(false)}>
         Mode démo : rien ne compte. Arrêter
@@ -43,4 +51,5 @@ export const Tabs = ({ current, onTab, demo, onDemo }: Props) => (
       </button>
     ))}
   </nav>
-);
+  );
+};
