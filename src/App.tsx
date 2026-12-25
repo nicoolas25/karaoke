@@ -17,6 +17,7 @@ import { RulesPage } from "./RulesPage";
 import { Setup } from "./Setup";
 import { keyOf, loadSongs, saveSongs, type Song } from "./songs";
 import { useNav } from "./nav";
+import { canFill, useTv } from "./tv";
 import { aimText, FILTERS, SETTINGS, type Settings, type Step } from "./url";
 import { withShowLyrics } from "./wiki";
 import { useYouTube, videoId } from "./youtube";
@@ -39,6 +40,7 @@ export function App() {
       .then((d) => setEntries(d.songs))
       .catch(() => {});
   }, []);
+  const { tv, toggle } = useTv();
   const { page, go, replace, tweak, back, backWith } = useNav();
   // Chansons parmi lesquelles on tire au hasard.
   const [pool, setPool] = useState<Wanted[] | null>(null);
@@ -191,6 +193,8 @@ export function App() {
           onStep={(step) => (page.step ? replace : go)({ ...page, step })}
           onSave={save}
           aim={page.aim}
+          tv={tv}
+          onTv={toggle}
           onNext={nextItem && (() => openItem(nextItem, replace))}
           onPlay={(play) => {
             const song = songs.find((s) => s.videoId === page.id);
@@ -305,6 +309,8 @@ type ScreenProps = {
   onSave: (s: Song) => void;
   onPlay: (play: Omit<Play, "song" | "video">) => void;
   aim?: Aim;
+  tv: boolean;
+  onTv: () => void;
   onNext?: () => void;
   onReplace: (song: Wanted) => void;
   onRedraw?: () => void;
@@ -324,6 +330,8 @@ function SongScreen({
   onSave,
   onPlay,
   aim,
+  tv,
+  onTv,
   onNext,
   onReplace,
   onRedraw,
@@ -374,6 +382,11 @@ function SongScreen({
         <button className="quiet" onClick={() => onReplace(song ?? wanted ?? { title: "", artist: "" })}>
           Autre vidéo
         </button>
+        {canFill() && (
+          <button className="quiet" onClick={onTv}>
+            {tv ? "Quitter le plein écran" : "Plein écran"}
+          </button>
+        )}
       </nav>
       <div className="player" ref={yt.host} />
       {onRedraw && (
@@ -397,6 +410,7 @@ function SongScreen({
           onSave={onSave}
           onPlay={onPlay}
           aim={aim}
+          tv={tv}
           onNext={onNext}
           onBack={onBack}
         />

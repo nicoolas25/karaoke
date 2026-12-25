@@ -38,6 +38,7 @@ type Props = {
   onPlay: (play: Omit<Play, "song" | "video">) => void;
   /** Passage imposé par la révision, et de quoi passer au suivant. */
   aim?: Aim;
+  tv: boolean;
   onNext?: () => void;
   onBack: () => void;
 };
@@ -57,6 +58,7 @@ export function Game({
   onSave,
   onPlay,
   aim,
+  tv,
   onNext,
   onBack,
 }: Props) {
@@ -282,7 +284,8 @@ export function Game({
               id="answer"
               aria-label="Vos paroles"
               placeholder="À vous…"
-              autoFocus
+              // Sur la télé, le clavier cacherait les paroles : il ne s'ouvre qu'au toucher.
+              autoFocus={!tv}
               // Clavier ouvert : garder les bandeaux et la saisie à l'écran.
               onFocus={() => setTimeout(() => bars.current?.scrollIntoView({ behavior: "smooth" }), 300)}
               autoComplete="off"

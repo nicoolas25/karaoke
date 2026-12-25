@@ -237,3 +237,35 @@ h3 { margin: 0 0 6px; font-family: var(--show); font-weight: 400; font-size: 24p
 .weeks button { flex: 1; display: flex; align-items: end; height: 100%; min-height: 0; padding: 0 2px; border: 0; border-radius: 0; background: none; }
 .weeks i { width: 100%; border-radius: 4px 4px 0 0; background: var(--cyan); opacity: 0.6; }
 .weeks [aria-pressed="true"] i { opacity: 1; }
+
+/* Mode télé : rien qui bouge ni qui brille, l'image diffusée ne change qu'avec les paroles. */
+.tv .decor, .tv .confetti { display: none; }
+.tv body, .tv body:has(.lyrics) { background: var(--night); }
+.tv *, .tv *::after { animation: none !important; box-shadow: none !important; text-shadow: none !important; }
+.tv [aria-pressed="true"] { outline: 2px solid var(--sung); }
+
+@media (orientation: landscape) {
+  /* Les paroles remplissent l'écran ; les boutons et la vidéo sont plus bas dans la page. */
+  .tv .stage { max-width: none; grid-template-columns: 1fr; padding: 0 3vw 24px; }
+  .tv .stage > section { order: -1; min-height: 100dvh; padding-block: 12px; }
+  .tv .stage > .lyrics { align-content: center; gap: 3vh; }
+  .tv .stage .choose { max-width: 760px; width: 100%; margin: auto; }
+  .tv .stage .player { position: relative; top: 0; order: 1; width: 356px; height: 200px; margin: auto; }
+  .tv .stage nav { justify-content: center; }
+  .tv .stage .bar { min-height: 26vh; font-size: min(7.4vw, 15vh); padding-inline: 2vw; gap: 1vh 1.5vw; }
+  .tv .stage rt { font-size: 0.42em; }
+  .tv .stage .lyrics > .theme { order: -1; font-size: 5.5vh; }
+  .tv .stage .dash { width: 5vw; }
+  .tv .stage .word { min-width: 5vw; }
+}
+.tv .size input, .tv .offset input { background-image: linear-gradient(#4a8dff80, #4a8dff80); }
+
+@media (orientation: landscape) {
+  /* Au moment de répondre : deux bandeaux, la saisie et les boutons tiennent à l'écran. */
+  .tv .stage .lyrics:has(form, h2) { gap: 2vh; }
+  .tv .stage .lyrics:has(form, h2) .bar { min-height: 18vh; font-size: min(5.6vw, 11vh); }
+  .tv .stage .lyrics form { grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
+  .tv .stage .lyrics form p { white-space: nowrap; }
+  .tv .stage .lyrics form .row { grid-column: 1 / -1; }
+  .tv .stage .lyrics h2 { font-size: 7vh; }
+}
