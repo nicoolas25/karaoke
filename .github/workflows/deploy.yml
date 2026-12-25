@@ -39,7 +39,7 @@ jobs:
           git commit -m "Met à jour les données de la semaine"
           git pull --rebase
           git push
-      # Sans le modèle, seule la page d'essai essai-voix.html ne marche plus.
+      # Sans le modèle, seul le suivi de la voix ne marche plus.
       - run: sh scripts/voix.sh
         continue-on-error: true
       - run: npm test

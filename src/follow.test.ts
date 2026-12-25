@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { follow, plain, sounds } from "./suivi";
+import { follow, plain, sounds } from "./follow";
 
 const lines = ["Le chat dort sur la table", "La pluie tombe dans le jardin", "Demain nous irons au marché"];
 const verdicts = (heard: string, over = true) => follow(lines, heard, over).map((f) => f.verdict);

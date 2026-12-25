@@ -12,8 +12,7 @@ export default defineConfig({
     // Permet à une page déjà ouverte de voir qu'une version plus récente est en ligne.
     { name: "built", transformIndexHtml: () => [{ tag: "meta", attrs: { name: "built", content: built } }] },
   ],
-  // « essai-voix.html » : page à part, sans lien depuis le site.
-  build: { target: "chrome87", rollupOptions: { input: ["index.html", "essai-voix.html"] } },
+  build: { target: "chrome87" },
   worker: { format: "es" },
   define: { __BUILT__: JSON.stringify(built) },
 });
