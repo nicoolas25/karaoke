@@ -4,7 +4,7 @@ import { FILTERS, fromUrl, SETTINGS, toUrl, type Target } from "./url";
 const song = { title: "La ronde & moi", artist: "Les Chats", duration: 200 };
 const pages: Target[] = [
   { view: "list", filters: FILTERS },
-  { view: "list", filters: { list: "same", period: 0, query: "été 80" } },
+  { view: "list", filters: { list: "same", period: 0, query: "été 80", decade: 1980, type: "rap" } },
   { view: "find", song },
   { view: "song", id: "abcdefghij-", wanted: song, origin: -1, step: undefined, settings: SETTINGS },
   {
@@ -23,6 +23,7 @@ test("une adresse redonne l'écran dont elle vient", () => {
 
 test("une adresse non valable ouvre l'accueil ou les réglages par défaut", () => {
   expect(fromUrl("?chanson=<b>")).toEqual({ view: "home" });
+  expect(fromUrl("?liste=classique&decennie=1985&type=x")).toEqual({ view: "list", filters: FILTERS });
   expect(fromUrl("?liste=x")).toEqual({ view: "home" });
   expect(fromUrl("?chanson=abcdefghijk&mots=99&moment=x")).toMatchObject({ settings: SETTINGS });
 });

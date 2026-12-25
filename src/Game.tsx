@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Karaoke, Words } from "./Bars";
 import { canSingAll, WholeSong } from "./WholeSong";
 import { check, MOMENTS, pickGap, POINTS_PER_WORD, type Gap, type Moment, type Passage } from "./game";
+import { Lyrics } from "./Lyrics";
 import { toWords, type Line } from "./text";
 import { analyse } from "./structure";
 import type { Song } from "./songs";
@@ -159,6 +160,7 @@ export function Game({ song: saved, yt, step, settings, onSettings, onStep, onSa
         <button disabled={!yt.ready || !canSingAll(lines)} onClick={() => onStep("whole")}>
           Chanson entière de mémoire
         </button>
+        <Lyrics song={saved} />
       </section>
     );
   }

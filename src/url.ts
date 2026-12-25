@@ -2,7 +2,27 @@ import type { Moment, Passage } from "./game";
 import type { Wanted } from "./lyrics";
 
 export type Step = "edit" | "play" | "whole";
-export type Filters = { list: "classic" | "same"; period: 0 | 1; query: string };
+/** Types de chanson, d'après les catégories du wiki (scripts/tags.mjs). */
+export const TYPES = {
+  rap: "Rap",
+  rock: "Rock",
+  comedie: "Comédie musicale",
+  ecran: "Film, série, dessin animé",
+  eurovision: "Eurovision",
+  duo: "Duo ou trio",
+  groupe: "Groupe",
+  reprise: "Reprise",
+};
+export type SongType = keyof typeof TYPES;
+
+export type Filters = {
+  list: "classic" | "same";
+  period: 0 | 1;
+  query: string;
+  /** Première année : 1980 pour les années 80. */
+  decade?: number;
+  type?: SongType;
+};
 export type Settings = { size: number; moment: Moment; passage: Passage; short: boolean };
 export type Target =
   { view: "home" } | { view: "list"; filters: Filters } | { view: "find"; song: Wanted; from?: SongPage } | SongPage;
@@ -18,6 +38,7 @@ export type SongPage = {
   settings: Settings;
 };
 
+export const DECADES = [2020, 2010, 2000, 1990, 1980, 1970, 1960, 1950, 1940, 1930];
 export const FILTERS: Filters = { list: "classic", period: 1, query: "" };
 export const SETTINGS: Settings = { size: 5, moment: "Au hasard", passage: "tous", short: false };
 
@@ -38,8 +59,8 @@ export function toUrl(page: Target): string {
   const song = (s?: Wanted) => put({ titre: s?.title, artiste: s?.artist, duree: s?.duration });
 
   if (page.view === "list") {
-    const { list, period, query: search } = page.filters;
-    put({ liste: LISTS[list], periode: !period && "toujours", recherche: search });
+    const { list, period, query: search, decade, type } = page.filters;
+    put({ liste: LISTS[list], periode: !period && "toujours", recherche: search, decennie: decade, type });
   }
   if (page.view === "find") {
     put({ ecran: "video" });
@@ -87,6 +108,15 @@ export function fromUrl(search: string): Target {
   if (get("ecran") === "video" && song) return { view: "find", song };
   const list = keyOf(LISTS, get("liste"));
   if (list)
-    return { view: "list", filters: { list, period: get("periode") === "toujours" ? 0 : 1, query: get("recherche") } };
+    return {
+      view: "list",
+      filters: {
+        list,
+        period: get("periode") === "toujours" ? 0 : 1,
+        query: get("recherche"),
+        decade: DECADES.find((d) => String(d) === get("decennie")),
+        type: (Object.keys(TYPES) as SongType[]).find((t) => t === get("type")),
+      },
+    };
   return { view: "home" };
 }

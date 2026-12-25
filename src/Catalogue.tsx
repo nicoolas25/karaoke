@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import type { Wanted } from "./lyrics";
 import type { Song } from "./songs";
 import { normalize } from "./text";
-import type { Filters } from "./url";
+import { DECADES, TYPES, type Filters, type SongType } from "./url";
 
 /** Passages dans chaque liste : [depuis toujours, depuis 2 ans]. */
-type Entry = Wanted & { classic: [number, number]; same: [number, number] };
+type Entry = Wanted & { classic: [number, number]; same: [number, number]; decade?: number; types?: SongType[] };
 type Data = { updated: string; songs: Entry[] };
 type Props = {
   songs: Song[];
@@ -25,7 +25,7 @@ const PERIODS = ["Depuis toujours", "Depuis 2 ans"];
 export function Catalogue({ songs, filters, onFilter, onPick, onFind, onDraw, onBack }: Props) {
   const [data, setData] = useState<Data>();
   const [error, setError] = useState("");
-  const { list, period, query } = filters;
+  const { list, period, query, decade, type } = filters;
   const [shown, setShown] = useState(PAGE);
   const filter = (change: Partial<Filters>) => {
     onFilter({ ...filters, ...change });
@@ -47,8 +47,17 @@ export function Catalogue({ songs, filters, onFilter, onPick, onFind, onDraw, on
     else onFind(e);
   };
 
-  const found = (data?.songs ?? [])
-    .filter((e) => e[list][period] > 0 && normalize(e.title + e.artist).includes(normalize(query)))
+  const listed = (data?.songs ?? []).filter(
+    (e) => e[list][period] > 0 && normalize(e.title + e.artist).includes(normalize(query)),
+  );
+  const ofDecade = (d?: number) => (e: Entry) => !d || e.decade === d;
+  const ofType = (t?: SongType) => (e: Entry) => !t || !!e.types?.includes(t);
+  // Chaque choix annonce combien de chansons il laisserait.
+  const count = (d?: number, t?: SongType) => listed.filter(ofDecade(d)).filter(ofType(t)).length;
+
+  const found = listed
+    .filter(ofDecade(decade))
+    .filter(ofType(type))
     .sort((a, b) => b[list][period] - a[list][period] || b[list][0] - a[list][0]);
 
   // Au hasard : seulement les chansons jouables tout de suite.
@@ -85,6 +94,32 @@ export function Catalogue({ songs, filters, onFilter, onPick, onFind, onDraw, on
             {PERIODS[p]}
           </button>
         ))}
+      </div>
+      <div className="tabs">
+        <select
+          aria-label="Décennie"
+          value={decade ?? ""}
+          onChange={(e) => filter({ decade: Number(e.target.value) || undefined })}
+        >
+          <option value="">Toutes décennies</option>
+          {DECADES.map((d) => (
+            <option key={d} value={d}>
+              Années {d} ({count(d, type)})
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Type de chanson"
+          value={type ?? ""}
+          onChange={(e) => filter({ type: (e.target.value || undefined) as SongType | undefined })}
+        >
+          <option value="">Tous types</option>
+          {(Object.keys(TYPES) as SongType[]).map((t) => (
+            <option key={t} value={t}>
+              {TYPES[t]} ({count(decade, t)})
+            </option>
+          ))}
+        </select>
       </div>
       {error && <p className="error">{error}</p>}
       <button className="main" disabled={!ready.length} onClick={() => onDraw(ready)}>

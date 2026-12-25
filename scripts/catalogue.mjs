@@ -11,6 +11,9 @@ const parseRow = (row) =>
 // « titre|artiste » → [identifiant YouTube, durée en secondes, true si les paroles restent à caler]
 const videos = JSON.parse(await readFile("data/videos.json", "utf8"));
 
+// page du wiki → [décennie ou null, ...types]
+const tags = JSON.parse(await readFile("data/tags.json", "utf8"));
+
 const res = await fetch(SOURCE);
 if (!res.ok) throw new Error(`Données indisponibles : ${res.status}`);
 const [header, ...rows] = (await res.text()).trim().split(/\r?\n/).map(parseRow);
@@ -30,7 +33,16 @@ for (const [name, artist, date, category] of rows) {
   // Le wiki précise l'interprète entre parenthèses pour les titres homonymes.
   const title = name.replace(/\s*\([^)]*\)$/, "") || name;
   // Passages par liste : [depuis toujours, depuis 2 ans]. « Classique » : toutes les autres manches.
-  const song = songs.get(key) ?? { title, artist, classic: [0, 0], same: [0, 0], ...videoOf(title, artist) };
+  const [decade, ...types] = tags[name] ?? [];
+  const song = songs.get(key) ?? {
+    title,
+    artist,
+    classic: [0, 0],
+    same: [0, 0],
+    decade: decade ?? undefined,
+    types: types.length ? types : undefined,
+    ...videoOf(title, artist),
+  };
   if (name !== title) song.page = name;
   const count = category === "Même chanson" ? song.same : song.classic;
   count[0]++;
