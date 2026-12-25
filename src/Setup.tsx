@@ -36,9 +36,9 @@ export function Setup({ id, wanted, song, yt, onSave }: Props) {
   const fail = () => setStatus("Le site de paroles ne répond pas. Réessayez dans un instant.");
 
   useEffect(() => {
-    if (song || !(wanted || title)) return;
+    if (song?.lines.length || !(song || wanted || title)) return;
     let alive = true;
-    (wanted ? findKnown(wanted) : findLyrics(title, author))
+    (song || wanted ? findKnown((song ?? wanted)!) : findLyrics(title, author))
       .then((r) => {
         if (!alive) return;
         setQuery(r.query);
@@ -65,6 +65,9 @@ export function Setup({ id, wanted, song, yt, onSave }: Props) {
       offset,
       best: song?.best ?? 0,
       plain: song?.plain,
+      track: pastedLines.length ? undefined : (track?.id ?? song?.track),
+      pasted: pastedLines.length > 0 || (!track && song?.pasted) || undefined,
+      saved: aligned ? undefined : Date.now(),
     });
 
   // Paroles et vidéo de même durée : déjà calées, on passe directement au jeu.

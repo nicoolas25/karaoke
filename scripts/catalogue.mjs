@@ -5,6 +5,8 @@ const read = async (name) => JSON.parse(await readFile(`data/${name}.json`, "utf
 const { updated, songs } = await read("songs");
 // « titre|artiste » → [identifiant YouTube, durée en secondes ou null, true si les paroles restent à caler]
 const videos = await read("videos");
+// « titre|artiste » → [vidéo, décalage, empreinte des paroles, identifiant LRCLIB] : calages faits à la main (scripts/calages.mjs)
+const syncs = await read("calages");
 // « titre|artiste » → [mots, mots sans les répétitions, mots par minute]
 const stats = await read("stats");
 // page du wiki → [décennie ou null, ...types]
@@ -27,6 +29,9 @@ const catalogue = songs.map(({ page, artist, classic, same }) => {
   const [decade, ...types] = tags[page] ?? [];
   if (isRap(artist) && !types.includes("rap")) types.push("rap");
   const [video, duration, unsynced] = videos[key] ?? [];
+  // Un calage ne vaut que pour sa vidéo : si elle a disparu et été remplacée, il est ignoré.
+  const [synced, offset, print, track] = syncs[key] ?? [];
+  const sync = video && synced === video ? { offset, print, track } : undefined;
   return {
     title,
     artist,
@@ -38,7 +43,8 @@ const catalogue = songs.map(({ page, artist, classic, same }) => {
     stats: stats[key],
     video,
     duration: duration ?? undefined,
-    unsynced,
+    unsynced: sync ? undefined : unsynced,
+    sync,
   };
 });
 

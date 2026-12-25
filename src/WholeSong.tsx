@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { aimLine } from "./aim";
 import { Karaoke, Words } from "./Bars";
+import type { Play } from "./history";
 import { pace, sungLength } from "./rhythm";
 import type { Song } from "./songs";
 import { toWords, type Line } from "./text";
@@ -12,11 +14,12 @@ type Props = {
   song: Song;
   /** Lignes affichées avant de tout cacher. */ shown: number;
   yt: ReturnType<typeof useYouTube>;
+  onPlay: (play: Omit<Play, "song" | "video">) => void;
   onBack: () => void;
 };
 
 /** Toute la chanson de mémoire : chaque ligne cachée se révèle une fois chantée, on touche celles qu'on a ratées. */
-export function WholeSong({ song, shown, yt, onBack }: Props) {
+export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
   const { lines, offset } = song;
   const rate = pace(lines);
   const hidden = lines.flatMap((l, i) => (isSung(l) ? [i] : [])).slice(shown);
@@ -48,6 +51,21 @@ export function WholeSong({ song, shown, yt, onBack }: Props) {
   useEffect(() => {
     if (heard.length === hidden.length) setDone(true);
   }, [heard.length]);
+
+  // Le bilan s'enregistre à la fin, puis se corrige à chaque ligne touchée.
+  const date = useRef(0);
+  useEffect(() => {
+    if (!done) date.current = 0;
+    if (!done || !heard.length) return;
+    date.current ||= Date.now();
+    const wrong = heard.filter((i) => missed.has(i));
+    onPlay({
+      date: date.current,
+      right: heard.length - wrong.length,
+      total: heard.length,
+      whole: { from: heard[0], to: heard.at(-1)!, missed: wrong.map((i) => aimLine(lines, i)) },
+    });
+  }, [done, missed]);
 
   const toggle = (i: number) => {
     const next = new Set(missed);

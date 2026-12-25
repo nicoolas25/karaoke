@@ -1,4 +1,5 @@
 import { align } from "./align";
+import { loadEntries } from "./entries";
 import type { Song } from "./songs";
 import { normalize, toWords } from "./text";
 
@@ -68,9 +69,7 @@ export function parseAsked(source: string): string[] {
 
 /** Page du wiki d'une chanson, d'après la liste de l'émission. */
 async function findPage({ title, artist }: Song): Promise<string | null> {
-  const { songs }: { songs: { title: string; artist: string; page?: string }[] } = await (
-    await fetch("catalogue.json")
-  ).json();
+  const { songs } = await loadEntries();
   const singer = normalize(artist);
   const entry = songs.find((s) => {
     const other = normalize(s.artist);

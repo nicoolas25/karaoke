@@ -1,19 +1,11 @@
 import { useEffect, useState } from "react";
+import { loadEntries, type Data, type Entry } from "./entries";
 import type { Wanted } from "./lyrics";
 import { describe, effort, level, LEVELS, type Stats } from "./difficulty";
 import type { Song } from "./songs";
 import { normalize } from "./text";
 import { DECADES, SORTS, TYPES, type Filters, type SongType, type Sort } from "./url";
 
-/** Passages dans chaque liste : [depuis toujours, depuis 2 ans]. */
-type Entry = Wanted & {
-  classic: [number, number];
-  same: [number, number];
-  decade?: number;
-  types?: SongType[];
-  stats?: Stats;
-};
-type Data = { updated: string; songs: Entry[] };
 type Props = {
   songs: Song[];
   filters: Filters;
@@ -51,9 +43,7 @@ export function Catalogue({ songs, filters, onFilter, onPick, onFind, onDraw, on
   };
 
   useEffect(() => {
-    // Le navigateur garde les fichiers 10 minutes : on vérifie que la liste va bien avec cette version du code.
-    fetch("catalogue.json", { cache: "no-cache" })
-      .then((r) => r.json())
+    loadEntries()
       .then(setData)
       .catch(() => setError("La liste ne se charge pas. Vérifiez votre connexion."));
   }, []);

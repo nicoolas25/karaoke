@@ -11,6 +11,18 @@ const pages: Target[] = [
   { view: "find", song },
   { view: "rules", id: "abcdefghij-" },
   { view: "rules", id: undefined },
+  { view: "review" },
+  { view: "stats" },
+  { view: "backup" },
+  {
+    view: "song",
+    id: "abcdefghij_",
+    wanted: song,
+    origin: -1,
+    step: "play",
+    settings: { ...SETTINGS, size: 4, short: true },
+    aim: { line: 12, from: 0, size: 4, hash: "1x9k" },
+  },
   { view: "song", id: "abcdefghij-", wanted: song, origin: -1, step: undefined, settings: SETTINGS },
   {
     view: "song",

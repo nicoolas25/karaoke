@@ -11,6 +11,8 @@ La liste des chansons et leur nombre de passages viennent du [wiki Fandom NOPLP]
 
 `data/videos.json` associe une vidéo YouTube (et sa durée) aux chansons de la liste. Pour en ajouter une : `"titre|artiste": ["identifiant", secondes]`, suivi de `true` si les paroles sont à caler à la main.
 
+`data/calages.json` garde les calages faits à la main. Pour y ajouter ceux d'une sauvegarde exportée depuis l'application : `node scripts/calages.mjs sauvegarde.json`. Ses scores et son historique ne sont pas repris.
+
 Par défaut, le texte affiché et corrigé est celui de l'émission, lu page par page sur le wiki par le navigateur, puis posé sur les temps de LRCLIB (`src/align.ts`).
 
 Aucune parole n'est stockée dans le code : elles sont téléchargées dans le navigateur, qui garde aussi votre liste de chansons.

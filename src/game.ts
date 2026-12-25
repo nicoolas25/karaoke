@@ -1,3 +1,5 @@
+import { locate } from "./aim";
+import type { Aim } from "./history";
 import { pace, sungLength, syllables } from "./rhythm";
 import { RULES, type Rules } from "./rules";
 import { analyse, isFiller, type Kind } from "./structure";
@@ -162,17 +164,21 @@ export function pickGap(
   let draw = random() * total;
   const pick = pool.find((c) => (draw -= c.weight) < 0) ?? pool.at(-1);
   if (!pick) return null;
-  const { line, from, words, known } = pick;
+  return gapAt(lines, pick, pick.known, explain(pick, pick.weight / total));
+}
+
+type Place = Pick<Candidate, "line" | "from" | "last" | "words">;
+
+function gapAt(lines: Line[], { line, from, last, words }: Place, asked: boolean, why: string): Gap {
   const part = syllables(toWords(lines[line].text).slice(0, from).join(" ")) / syllables(lines[line].text);
-  return {
-    line,
-    from,
-    words,
-    spans: pick.last - line + 1,
-    t: lines[line].t + sungLength(lines, line, pace(lines)) * part,
-    asked: known,
-    why: explain(pick, pick.weight / total),
-  };
+  const t = lines[line].t + sungLength(lines, line, pace(lines)) * part;
+  return { line, from, words, spans: last - line + 1, t, asked, why };
+}
+
+/** Coupure sur un passage déjà joué ; null s'il n'est plus dans les paroles. */
+export function reviewGap(lines: Line[], aim: Aim): Gap | null {
+  const place = locate(lines, aim);
+  return place && gapAt(lines, place, false, "c'est un passage à revoir.");
 }
 
 /** Pourquoi la coupure est tombée là. */

@@ -18,6 +18,8 @@ export type Rules = {
   lead: number;
   intro: number;
   shown: number;
+  reviewCount: number;
+  reviewNew: number;
 };
 
 export const RULES: Rules = {
@@ -39,6 +41,8 @@ export const RULES: Rules = {
   lead: 0.25,
   intro: 30,
   shown: 4,
+  reviewCount: 10,
+  reviewNew: 3,
 };
 
 type Numbers = { [K in keyof Rules]: Rules[K] extends number ? K : never }[keyof Rules];
@@ -197,6 +201,27 @@ export const SECTIONS: { title: string; fields: Field[] }[] = [
         key: "shown",
         label: "Chanson entière : lignes affichées",
         help: "Lignes montrées avant de tout cacher.",
+        min: 0,
+        max: 20,
+        unit: "",
+      },
+    ],
+  },
+  {
+    title: "Révision du jour",
+    fields: [
+      {
+        key: "reviewCount",
+        label: "Passages à revoir par jour",
+        help: "S'il y en a davantage, les moins sus passent d'abord et les autres attendent le lendemain.",
+        min: 1,
+        max: 50,
+        unit: "",
+      },
+      {
+        key: "reviewNew",
+        label: "Nouvelles chansons par jour",
+        help: "Des chansons que vous n'avez jamais jouées, les plus demandées dans l'émission depuis 2 ans.",
         min: 0,
         max: 20,
         unit: "",

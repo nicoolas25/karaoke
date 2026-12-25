@@ -1,15 +1,23 @@
 import { useEffect, useState } from "react";
+import { BackupPage } from "./BackupPage";
+import { REMIND, unsaved, type Saved } from "./backup";
 import { draw } from "./draw";
+import { loadEntries, type Entry } from "./entries";
 import { FindVideo } from "./FindVideo";
 import { Game } from "./Game";
 import { Catalogue } from "./Catalogue";
+import { addPlay, loadPlays, savePlays, type Aim, type Play } from "./history";
 import type { Wanted } from "./lyrics";
+import { fromSite, withLines } from "./restore";
+import { plan, type Item } from "./review";
+import { ReviewPage } from "./ReviewPage";
+import { StatsPage } from "./StatsPage";
 import { loadRules, saveRules, type Rules } from "./rules";
 import { RulesPage } from "./RulesPage";
 import { Setup } from "./Setup";
-import { loadSongs, saveSongs, type Song } from "./songs";
+import { keyOf, loadSongs, saveSongs, type Song } from "./songs";
 import { useNav } from "./nav";
-import { FILTERS, SETTINGS, type Settings, type Step } from "./url";
+import { aimText, FILTERS, SETTINGS, type Settings, type Step } from "./url";
 import { withShowLyrics } from "./wiki";
 import { useYouTube, videoId } from "./youtube";
 
@@ -20,6 +28,17 @@ export function App() {
     setRules(next);
     saveRules(next);
   };
+  const [plays, setPlays] = useState(loadPlays);
+  const changePlays = (next: Play[]) => {
+    setPlays(next);
+    savePlays(next);
+  };
+  const [entries, setEntries] = useState<Entry[]>([]);
+  useEffect(() => {
+    loadEntries()
+      .then((d) => setEntries(d.songs))
+      .catch(() => {});
+  }, []);
   const { page, go, replace, tweak, back, backWith } = useNav();
   // Chansons parmi lesquelles on tire au hasard.
   const [pool, setPool] = useState<Wanted[] | null>(null);
@@ -57,6 +76,30 @@ export function App() {
     update([{ ...song, best }, ...songs.filter((s) => !same(s))]);
   };
 
+  const restore = (next: Saved) => {
+    update(next.songs);
+    changePlays(next.plays);
+    changeRules(next.rules);
+  };
+
+  const today = plan(plays, entries, { count: rules.reviewCount, fresh: rules.reviewNew }, Date.now());
+  const openItem = ({ song, video, aim }: Item, move = go) => {
+    const cut = song.lastIndexOf("|");
+    const wanted = { title: song.slice(0, cut), artist: song.slice(cut + 1) };
+    const id = songs.find((s) => keyOf(s) === song)?.videoId ?? entries.find((e) => keyOf(e) === song)?.video ?? video;
+    const origin = page.view === "song" ? page.origin : page.depth;
+    move({
+      view: "song",
+      id,
+      wanted,
+      aim,
+      origin,
+      step: "play",
+      settings: { ...SETTINGS, size: aim.size, short: true },
+    });
+  };
+  const nextItem = page.view === "song" && page.aim ? today.due.find((i) => i.aim.hash !== page.aim?.hash) : undefined;
+
   const list = filters && (
     <div hidden={page.view !== "list"}>
       <Catalogue
@@ -77,7 +120,9 @@ export function App() {
       {page.view === "home" && (
         <Home
           songs={songs}
-          onRules={() => go({ view: "rules" })}
+          due={today.due.length + today.fresh.length}
+          unsaved={unsaved(plays)}
+          onGo={(view) => go({ view })}
           onList={() => go({ view: "list", filters: filters ?? FILTERS })}
           onOpen={open}
           onRemove={(s) => update(songs.filter((x) => x !== s))}
@@ -97,9 +142,43 @@ export function App() {
       {page.view === "rules" && (
         <RulesPage rules={rules} onRules={changeRules} songs={songs} id={page.id} onBack={back} />
       )}
+      {page.view === "review" && (
+        <ReviewPage
+          today={today}
+          rules={rules}
+          onItem={openItem}
+          onSong={(s) => open(songs.find((o) => keyOf(o) === keyOf(s))?.videoId ?? s.video!, s)}
+          onRules={() => go({ view: "rules" })}
+          onBack={back}
+        />
+      )}
+      {page.view === "stats" && (
+        <StatsPage
+          plays={plays}
+          entries={entries}
+          onFilter={(change) => {
+            const filters = { ...FILTERS, ...change };
+            go({ view: "list", filters });
+          }}
+          onSize={(size) => {
+            const song = songs[Math.floor(Math.random() * songs.length)];
+            const settings = { ...SETTINGS, size };
+            if (song)
+              go({
+                view: "song",
+                id: song.videoId,
+                wanted: song && { title: song.title, artist: song.artist },
+                origin: page.depth,
+                settings,
+              });
+          }}
+          onBack={back}
+        />
+      )}
+      {page.view === "backup" && <BackupPage saved={{ songs, plays, rules }} onRestore={restore} onBack={back} />}
       {page.view === "song" && (
         <SongScreen
-          key={page.id}
+          key={page.id + (page.aim ? aimText(page.aim) : "")}
           id={page.id}
           wanted={page.wanted}
           song={songs.find((s) => s.videoId === page.id)}
@@ -111,6 +190,14 @@ export function App() {
           // Depuis le jeu, « Caler » prend sa place : on revient ensuite aux réglages.
           onStep={(step) => (page.step ? replace : go)({ ...page, step })}
           onSave={save}
+          aim={page.aim}
+          onNext={nextItem && (() => openItem(nextItem, replace))}
+          onPlay={(play) => {
+            const song = songs.find((s) => s.videoId === page.id);
+            // Demande au navigateur de ne pas effacer nos données de lui-même ; il peut refuser.
+            navigator.storage?.persist?.().catch(() => {});
+            if (song) changePlays(addPlay(plays, { ...play, song: keyOf(song), video: page.id }));
+          }}
           onReplace={(song) => go({ view: "find", song, from: page })}
           onRedraw={page.drawn && pool ? () => drawSong(pool) : undefined}
           onBack={back}
@@ -123,12 +210,15 @@ export function App() {
 type HomeProps = {
   songs: Song[];
   onList: () => void;
-  onRules: () => void;
+  onGo: (view: "rules" | "review" | "stats" | "backup") => void;
+  /** Chansons à réviser aujourd'hui, et parties jouées depuis le dernier export. */
+  due: number;
+  unsaved: number;
   onOpen: (id: string, song?: Wanted) => void;
   onRemove: (s: Song) => void;
 };
 
-function Home({ songs, onList, onRules, onOpen, onRemove }: HomeProps) {
+function Home({ songs, due, unsaved, onList, onGo, onOpen, onRemove }: HomeProps) {
   const openSong = (s: Song) => onOpen(s.videoId, { title: s.title, artist: s.artist });
   return (
     <main className="home">
@@ -137,7 +227,18 @@ function Home({ songs, onList, onRules, onOpen, onRemove }: HomeProps) {
       <button className="main" onClick={onList}>
         Chansons de l'émission
       </button>
-      <button onClick={onRules}>Règles de coupure</button>
+      <button onClick={() => onGo("review")}>Révision du jour{due > 0 && ` (${due})`}</button>
+      <div className="tabs">
+        <button onClick={() => onGo("stats")}>Progrès</button>
+        <button onClick={() => onGo("backup")}>Sauvegarde</button>
+      </div>
+      <button onClick={() => onGo("rules")}>Règles de coupure</button>
+      {unsaved >= REMIND && (
+        <p className="warning">
+          <strong>{unsaved} parties ne sont pas sauvegardées.</strong> Elles ne sont que dans ce navigateur, qui peut
+          les effacer. <button onClick={() => onGo("backup")}>Les exporter</button>
+        </p>
+      )}
       <AddSong onAdd={onOpen} />
       {songs.length > 0 && (
         <>
@@ -202,6 +303,9 @@ type ScreenProps = {
   onSettings: (settings: Settings) => void;
   onStep: (step: Step) => void;
   onSave: (s: Song) => void;
+  onPlay: (play: Omit<Play, "song" | "video">) => void;
+  aim?: Aim;
+  onNext?: () => void;
   onReplace: (song: Wanted) => void;
   onRedraw?: () => void;
   onBack: () => void;
@@ -218,6 +322,9 @@ function SongScreen({
   onSettings,
   onStep,
   onSave,
+  onPlay,
+  aim,
+  onNext,
   onReplace,
   onRedraw,
   onBack,
@@ -225,8 +332,23 @@ function SongScreen({
   const yt = useYouTube(id);
   const editing = !song || step === "edit";
 
+  // Paroles à retélécharger, ou calage déjà fait par le site. Si on ne les retrouve pas, il reste à caler.
+  const [lost, setLost] = useState(false);
+  const loading = !lost && (song ? !song.lines.length : !!wanted?.title);
+  useEffect(() => {
+    if (!loading) return;
+    let alive = true;
+    (song ? withLines(song) : fromSite(id, wanted!))
+      .then((s) => alive && (s ? onSave(s) : setLost(true)))
+      .catch(() => alive && setLost(true));
+    return () => {
+      alive = false;
+    };
+  }, [loading]);
+
   // Après chaque calage, on cherche le texte de l'émission. En cas de panne, on réessaiera à la prochaine ouverture.
-  const pending = song && (!song.asked || song.lines.some((l) => l.lrc && !l.versions)) ? song : null;
+  const pending =
+    song && song.lines.length > 0 && (!song.asked || song.lines.some((l) => l.lrc && !l.versions)) ? song : null;
   useEffect(() => {
     if (!pending) return;
     let alive = true;
@@ -260,7 +382,9 @@ function SongScreen({
         </button>
       )}
       {yt.error && <p className="error">{yt.error}</p>}
-      {song && !editing ? (
+      {loading ? (
+        <p role="status">Chargement des paroles…</p>
+      ) : song && !editing && song.lines.length ? (
         <Game
           song={song}
           yt={yt}
@@ -271,6 +395,9 @@ function SongScreen({
           onSettings={onSettings}
           onStep={onStep}
           onSave={onSave}
+          onPlay={onPlay}
+          aim={aim}
+          onNext={onNext}
           onBack={onBack}
         />
       ) : (
@@ -282,7 +409,7 @@ function SongScreen({
           onSave={(s) => {
             yt.player.current?.pauseVideo();
             onSave(s);
-            if (step) onBack();
+            if (step === "edit") onBack();
           }}
         />
       )}

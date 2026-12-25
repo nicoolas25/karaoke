@@ -16,6 +16,8 @@ type Props = {
 /** Comment les passages sont choisis, et de quoi tout changer. */
 export function RulesPage({ rules, onRules, songs, id, onBack }: Props) {
   const own = changed(rules);
+  // Sans ses paroles, une chanson ne montre rien.
+  const ready = songs.filter((s) => s.lines.length);
   return (
     <main className="home rules">
       <nav>
@@ -30,7 +32,7 @@ export function RulesPage({ rules, onRules, songs, id, onBack }: Props) {
           <li key={s}>{s}</li>
         ))}
       </ul>
-      {songs.length > 0 && <Effect rules={rules} songs={songs} id={id} />}
+      {ready.length > 0 && <Effect rules={rules} songs={ready} id={id} />}
       <button disabled={!own.length} onClick={() => onRules(RULES)}>
         {own.length ? `Tout remettre à zéro (${own.length} modifié${own.length > 1 ? "s" : ""})` : "Réglages d'origine"}
       </button>

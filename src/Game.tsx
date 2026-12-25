@@ -1,13 +1,26 @@
 import { useEffect, useRef, useState } from "react";
+import { aimAt } from "./aim";
 import { Karaoke, Words } from "./Bars";
 import { canSingAll, WholeSong } from "./WholeSong";
-import { candidates, check, MOMENTS, pickGap, POINTS_PER_WORD, type Gap, type Moment, type Passage } from "./game";
+import {
+  candidates,
+  check,
+  MOMENTS,
+  pickGap,
+  POINTS_PER_WORD,
+  reviewGap,
+  type Gap,
+  type Moment,
+  type Passage,
+} from "./game";
+import type { Aim, Play } from "./history";
 import { Lyrics } from "./Lyrics";
 import { describe, measure } from "./difficulty";
 import { toWords, type Line } from "./text";
 import { RULES, type Rules } from "./rules";
 import { Structure } from "./Structure";
 import type { Song } from "./songs";
+import { analyse } from "./structure";
 import type { Settings, Step } from "./url";
 import { wikiUrl } from "./wiki";
 import type { useYouTube } from "./youtube";
@@ -22,13 +35,31 @@ type Props = {
   onSettings: (settings: Settings) => void;
   onStep: (step: Step) => void;
   onSave: (song: Song) => void;
+  onPlay: (play: Omit<Play, "song" | "video">) => void;
+  /** Passage imposé par la révision, et de quoi passer au suivant. */
+  aim?: Aim;
+  onNext?: () => void;
   onBack: () => void;
 };
 type Phase = "choose" | "sing" | "guess" | "result";
 
 const PASSAGES: Record<Passage, string> = { tous: "Tous", refrain: "Refrain", couplet: "Couplet", piege: "Piège" };
 
-export function Game({ song: saved, yt, step, settings, rules, onRules, onSettings, onStep, onSave, onBack }: Props) {
+export function Game({
+  song: saved,
+  yt,
+  step,
+  settings,
+  rules,
+  onRules,
+  onSettings,
+  onStep,
+  onSave,
+  onPlay,
+  aim,
+  onNext,
+  onBack,
+}: Props) {
   // Au choix : le texte de l'émission ou celui des paroles synchronisées.
   const song: Song = saved.plain
     ? { ...saved, lines: saved.lines.map(({ t, text, lrc }) => ({ t, text: lrc ?? text })) }
@@ -64,7 +95,8 @@ export function Game({ song: saved, yt, step, settings, rules, onRules, onSettin
   };
 
   const start = () => {
-    let next = pickGap(lines, size, moment, passage, { asked, rules, played: played.current });
+    let next = aim && reviewGap(lines, aim);
+    next ??= pickGap(lines, size, moment, passage, { asked, rules, played: played.current });
     if (!next) {
       // Tout a été joué : on recommence.
       played.current.clear();
@@ -90,7 +122,7 @@ export function Game({ song: saved, yt, step, settings, rules, onRules, onSettin
   }, [step, yt.ready]);
 
   if (step === "whole" && canSingAll(lines, rules.shown))
-    return <WholeSong song={song} shown={rules.shown} yt={yt} onBack={onBack} />;
+    return <WholeSong song={song} shown={rules.shown} yt={yt} onPlay={onPlay} onBack={onBack} />;
 
   if (phase === "choose" || !gap) {
     const fresh = candidates(lines, size, moment, passage, { asked, rules, played: played.current });
@@ -217,10 +249,15 @@ export function Game({ song: saved, yt, step, settings, rules, onRules, onSettin
             {!won && typed.length > 0 && <p>Votre réponse : {answer}</p>}
             <div className="row">
               <button onClick={() => playFrom(gap.t - 4)}>Écouter la suite</button>
-              <button className="main" onClick={start}>
+              <button className={onNext ? "" : "main"} onClick={start}>
                 Rejouer
               </button>
-              <button onClick={onBack}>Changer les réglages</button>
+              <button onClick={onBack}>{aim ? "Retour à la révision" : "Changer les réglages"}</button>
+              {onNext && (
+                <button className="main" onClick={onNext}>
+                  Passage suivant
+                </button>
+              )}
             </div>
           </>
         ) : (
@@ -228,6 +265,16 @@ export function Game({ song: saved, yt, step, settings, rules, onRules, onSettin
             onSubmit={(e) => {
               e.preventDefault();
               setPhase("result");
+              onPlay({
+                date: Date.now(),
+                right: marks.filter(Boolean).length,
+                total: marks.length,
+                hint: hint || undefined,
+                aim: aimAt(gap.line, gap.from, gap.words),
+                kind: analyse(lines)[gap.line] ?? undefined,
+                moment: moment === "Au hasard" ? undefined : moment,
+                passage: passage === "tous" ? undefined : passage,
+              });
               if (won && gain > saved.best) onSave({ ...saved, best: gain });
             }}
           >

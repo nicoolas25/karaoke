@@ -1,4 +1,5 @@
 import { LEVELS, type Level } from "./difficulty";
+import type { Aim } from "./history";
 import type { Moment, Passage } from "./game";
 import type { Wanted } from "./lyrics";
 
@@ -45,6 +46,9 @@ export type Target =
   | { view: "find"; song: Wanted; from?: SongPage }
   /** Règles de coupure, avec leur effet sur la chanson `id`. */
   | { view: "rules"; id?: string }
+  | { view: "review" }
+  | { view: "stats" }
+  | { view: "backup" }
   | SongPage;
 export type SongPage = {
   view: "song";
@@ -56,6 +60,8 @@ export type SongPage = {
   origin: number;
   step?: Step;
   settings: Settings;
+  /** Passage à revoir, ouvert depuis la révision du jour. */
+  aim?: Aim;
 };
 
 export const DECADES = [2020, 2010, 2000, 1990, 1980, 1970, 1960, 1950, 1940, 1930];
@@ -64,6 +70,7 @@ export const SETTINGS: Settings = { size: 5, moment: "Au hasard", passage: "tous
 
 const LISTS = { classic: "classique", same: "meme-chanson" };
 const STEPS = { edit: "calage", play: "jeu", whole: "entiere" };
+const PAGES = { review: "revision", stats: "statistiques", backup: "sauvegarde" };
 const MOMENTS = { "Au hasard": "", Début: "debut", Milieu: "milieu", Fin: "fin" };
 const PASSAGES = { tous: "", refrain: "refrain", couplet: "couplet", piege: "piege" };
 
@@ -72,6 +79,8 @@ const keyOf = <K extends string>(names: Record<K, string>, name: string | null) 
 
 const keyIn = <K extends string>(names: Record<K, string>, name: string) =>
   (Object.keys(names) as K[]).find((k) => k === name);
+
+export const aimText = ({ line, from, size, hash }: Aim) => [line, from, size, hash].join(".");
 
 /** Adresse d'un écran ; les valeurs par défaut n'y figurent pas. */
 export function toUrl(page: Target): string {
@@ -98,6 +107,7 @@ export function toUrl(page: Target): string {
     song(page.song);
   }
   if (page.view === "rules") put({ ecran: "regles", chanson: page.id });
+  if (page.view in PAGES) put({ ecran: PAGES[page.view as keyof typeof PAGES] });
   if (page.view === "song") {
     const { size, moment, passage, short } = page.settings;
     put({ chanson: page.id });
@@ -108,6 +118,7 @@ export function toUrl(page: Target): string {
       moment: MOMENTS[moment],
       passage: PASSAGES[passage],
       intro: short && "courte",
+      extrait: page.aim && aimText(page.aim),
     });
   }
   return query.size ? `?${query}` : "./";
@@ -123,7 +134,10 @@ export function fromUrl(search: string): Target {
 
   const id = /^[\w-]{11}$/.test(get("chanson")) ? get("chanson") : undefined;
   if (get("ecran") === "regles") return { view: "rules", id };
+  const own = keyOf(PAGES, get("ecran"));
+  if (own) return { view: own };
   if (id) {
+    const [, line, from, words, hash] = get("extrait").match(/^(\d+)\.(\d+)\.(\d+)\.(\w+)$/) ?? [];
     const size = Number(get("mots"));
     return {
       view: "song",
@@ -137,6 +151,7 @@ export function fromUrl(search: string): Target {
         passage: keyOf(PASSAGES, get("passage")) ?? SETTINGS.passage,
         short: get("intro") === "courte",
       },
+      ...(hash && { aim: { line: Number(line), from: Number(from), size: Number(words), hash } }),
     };
   }
   if (get("ecran") === "video" && song) return { view: "find", song };
