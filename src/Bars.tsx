@@ -12,7 +12,7 @@ export const Words = ({ line }: { line?: Line }) =>
 
 type Props = { lines: Line[]; time: number; isHidden?: (i: number) => boolean };
 
-/** Ligne en cours et ligne suivante, qui défilent. Une ligne cachée montre un tiret par mot. */
+/** Ligne en cours et ligne suivante. Une ligne cachée montre un tiret par mot. */
 export function Karaoke({ lines, time, isHidden = () => false }: Props) {
   const now = lines.findLastIndex((l) => l.t <= time);
   const content = (i: number) =>
@@ -22,7 +22,7 @@ export function Karaoke({ lines, time, isHidden = () => false }: Props) {
       <span>{lines[i]?.text ? <Words line={lines[i]} /> : i === now && "♪"}</span>
     );
   return (
-    <div className="bars scroll" key={now}>
+    <div className="bars">
       <p className={lines[now]?.text ? "bar now" : "bar"}>{content(now)}</p>
       <p className="bar">{content(now + 1)}</p>
     </div>
