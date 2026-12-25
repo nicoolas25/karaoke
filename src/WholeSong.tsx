@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { aimLine } from "./aim";
 import { Karaoke, Words } from "./Bars";
 import type { Play } from "./history";
+import { useRecorder, useReplay, wantsRecord } from "./recorder";
 import { pace, sungLength } from "./rhythm";
 import type { Song } from "./songs";
 import { toWords, type Line } from "./text";
@@ -36,14 +37,31 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
   const time = armed ? yt.time - offset : 0;
   const heard = hidden.filter((i) => end(i) <= time);
 
-  const play = () => {
+  const [record] = useState(wantsRecord);
+  const recorder = useRecorder(yt);
+  // La voix arrive un peu après la musique, surtout avec des écouteurs sans fil : on déborde sur la suite.
+  const spans = new Map<number, [from: number, to: number]>(
+    hidden.map((i) => {
+      const next = lines.find((l, n) => n > i && isSung(l))?.t ?? Infinity;
+      return [i, [lines[i].t + offset - 0.2, Math.min(next, end(i) + 1) + offset + 0.4]];
+    }),
+  );
+  const replay = useReplay(recorder.take, spans);
+
+  const play = async () => {
+    if (!yt.ready) return;
+    replay.stop();
     setMissed(new Set());
     setDone(false);
     setArmed(false);
+    if (record) {
+      yt.player.current?.pauseVideo();
+      if (!(await recorder.start())) return;
+    }
     yt.player.current?.seekTo(0, true);
     yt.player.current?.playVideo();
   };
-  useEffect(play, [yt.ready]);
+  useEffect(() => void play(), [yt.ready]);
   useEffect(() => () => yt.player.current?.pauseVideo(), []);
   useEffect(() => {
     if (yt.playing && yt.time - offset < start) setArmed(true);
@@ -51,6 +69,9 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
   useEffect(() => {
     if (heard.length === hidden.length) setDone(true);
   }, [heard.length]);
+  useEffect(() => {
+    if (done) recorder.stop();
+  }, [done]);
 
   // Le bilan s'enregistre à la fin, puis se corrige à chaque ligne touchée.
   const date = useRef(0);
@@ -72,6 +93,11 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
     if (!next.delete(i)) next.add(i);
     setMissed(next);
   };
+  const listen = (indexes: number[]) => {
+    yt.player.current?.pauseVideo();
+    if (replay.line !== undefined && (indexes.length > 1 || indexes[0] === replay.line)) replay.stop();
+    else replay.play(indexes);
+  };
   const list = (indexes: number[]) => (
     <ol className="sync check-lines">
       {indexes.map((i) => (
@@ -79,6 +105,15 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
           <button aria-pressed={missed.has(i)} onClick={() => toggle(i)}>
             <Words line={lines[i]} />
           </button>
+          {done && replay.has(i) && (
+            <button
+              className={replay.line === i ? "main" : ""}
+              aria-label={`${replay.line === i ? "Arrêter" : "Réécouter"} : ${lines[i].text}`}
+              onClick={() => listen([i])}
+            >
+              {replay.line === i ? "■" : "▶"}
+            </button>
+          )}
         </li>
       ))}
     </ol>
@@ -99,7 +134,20 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
           </button>
           <button onClick={onBack}>Changer les réglages</button>
         </div>
-        {heard.length > 0 && <p>Touchez les lignes ratées.</p>}
+        {recorder.state === "decoding" && <p role="status">Préparation de la réécoute…</p>}
+        {recorder.state === "silent" && (
+          <p className="error">
+            Le micro n'a rien enregistré. Une autre application l'utilise peut-être, ou vos écouteurs n'en ont pas.
+          </p>
+        )}
+        {recorder.take && (
+          <button onClick={() => listen(heard)}>
+            {replay.line === undefined ? "▶ Tout réécouter" : "■ Arrêter la réécoute"}
+          </button>
+        )}
+        {heard.length > 0 && (
+          <p>{recorder.take && "Réécoutez une ligne avec ▶. "}Touchez les paroles des lignes ratées.</p>
+        )}
         {list(heard)}
       </section>
     );
@@ -107,12 +155,17 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
 
   return (
     <section className="lyrics">
+      {recorder.state === "asking" && <p role="status">Autorisez le micro pour commencer.</p>}
+      {recorder.state === "refused" && (
+        <p className="error">Le micro n'est pas accessible : la chanson continue sans enregistrement.</p>
+      )}
       <Karaoke lines={lines} time={time} hiddenFrom={(i) => (hidden.includes(i) ? 0 : undefined)} />
       <div className="row">
         <label className="check">
           <input type="checkbox" checked={secret} onChange={(e) => setSecret(e.target.checked)} />
           Tout cacher jusqu'à la fin
         </label>
+        {recorder.state === "on" && <span className="recording">Enregistrement</span>}
         <button
           onClick={() => {
             yt.player.current?.pauseVideo();

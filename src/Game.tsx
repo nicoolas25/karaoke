@@ -9,6 +9,7 @@ import { describe, measure } from "./difficulty";
 import { RULES, type Rules } from "./rules";
 import { Synced } from "./Synced";
 import { Structure } from "./Structure";
+import { canRecord, saveWantsRecord, wantsRecord } from "./recorder";
 import { pointsFor } from "./points";
 import type { Song, Sync } from "./songs";
 import { analyse } from "./structure";
@@ -68,6 +69,7 @@ export function Game({
   const [gap, setGap] = useState<Gap | null>(null);
   // Chaque tirage relance la chanson, même sur le même passage.
   const [round, setRound] = useState(0);
+  const [record, setRecord] = useState(wantsRecord);
   const played = useRef(new Set<number>());
 
   const { lines, offset, asked } = song;
@@ -133,6 +135,27 @@ export function Game({
         <button disabled={!yt.ready || !canSingAll(lines, rules.shown)} onClick={() => onStep("whole")}>
           Chanson entière de mémoire
         </button>
+        {canRecord() && (
+          <label className="check record">
+            <input
+              type="checkbox"
+              checked={record}
+              onChange={(e) => {
+                setRecord(e.target.checked);
+                saveWantsRecord(e.target.checked);
+              }}
+            />
+            <span>
+              M'enregistrer pour me réécouter ensuite
+              {record && (
+                <small>
+                  Mettez des écouteurs, sinon le micro entend aussi la chanson. L'enregistrement reste sur cet appareil
+                  et s'efface quand vous quittez la chanson.
+                </small>
+              )}
+            </span>
+          </label>
+        )}
         {sync !== "sûr" && <button onClick={() => onSave({ ...saved, saved: Date.now() })}>Le calage est bon</button>}
         <details className="options" open={options} onToggle={(e) => setOptions(e.currentTarget.open)}>
           <summary>

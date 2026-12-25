@@ -447,3 +447,7 @@ details > .tabs, details > .add { margin-top: 6px; }
 .state small { display: block; }
 .tabs select:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .size small { font: 400 14px/1.35 system-ui, sans-serif; letter-spacing: 0; text-transform: none; }
+.record { text-align: left; }
+.record small { display: block; }
+.recording::before { content: "● "; color: var(--bad); }
+.check-lines li:has(button + button) { display: grid; grid-template-columns: 1fr 56px; gap: 6px; }
