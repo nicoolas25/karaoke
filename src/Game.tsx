@@ -3,7 +3,6 @@ import { Karaoke, Words } from "./Bars";
 import { canSingAll, WholeSong } from "./WholeSong";
 import { check, MOMENTS, pickGap, POINTS_PER_WORD, type Gap, type Moment, type Passage } from "./game";
 import { toWords, type Line } from "./text";
-import { pace } from "./rhythm";
 import { analyse } from "./structure";
 import type { Song } from "./songs";
 import { wikiUrl } from "./wiki";
@@ -164,7 +163,7 @@ export function Game({ song: saved, yt, onSave }: Props) {
       <section className="lyrics">
         {done && won && <Confetti />}
         {listening ? (
-          <Karaoke lines={lines} time={time} rate={pace(lines)} />
+          <Karaoke lines={lines} time={time} />
         ) : (
           <div className="bars" ref={bars}>
             <p className="bar">
@@ -243,7 +242,7 @@ export function Game({ song: saved, yt, onSave }: Props) {
   if (before) visible.push({ ...lines[gap.line], text: before });
   return (
     <section className="lyrics">
-      <Karaoke lines={visible} time={time} rate={pace(lines)} />
+      <Karaoke lines={visible} time={time} />
       <div className="theme">
         {song.title}
         <b aria-label={`${points} points`}>{points}</b>

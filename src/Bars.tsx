@@ -1,6 +1,5 @@
-import { Fragment, type CSSProperties } from "react";
-import { sungLength } from "./rhythm";
-import type { Line } from "./text";
+import { Fragment } from "react";
+import { toWords, type Line } from "./text";
 
 /** Une ligne, les mots qui diffèrent du disque soulignés. */
 export const Words = ({ line }: { line?: Line }) =>
@@ -11,23 +10,21 @@ export const Words = ({ line }: { line?: Line }) =>
     </Fragment>
   ));
 
-/** Ligne en cours qui se remplit au rythme du chant, et ligne suivante. */
-export function Karaoke({ lines, time, rate }: { lines: Line[]; time: number; rate: number }) {
-  const i = lines.findLastIndex((l) => l.t <= time);
-  const line = lines[i];
-  const next = lines[i + 1];
-  const length = (line && sungLength(lines, i, rate)) || 1;
-  const progress = line ? Math.min(1, (time - line.t) / length) : 0;
+type Props = { lines: Line[]; time: number; isHidden?: (i: number) => boolean };
+
+/** Ligne en cours et ligne suivante, qui défilent. Une ligne cachée montre un tiret par mot. */
+export function Karaoke({ lines, time, isHidden = () => false }: Props) {
+  const now = lines.findLastIndex((l) => l.t <= time);
+  const content = (i: number) =>
+    isHidden(i) ? (
+      toWords(lines[i].text).map((_, k) => <i key={k} className="dash" />)
+    ) : (
+      <span>{lines[i]?.text ? <Words line={lines[i]} /> : i === now && "♪"}</span>
+    );
   return (
-    <div className="bars">
-      <p className="bar now" style={{ "--p": `${progress * 100}%` } as CSSProperties}>
-        <span>{line?.text ? <Words line={line} /> : "♪"}</span>
-      </p>
-      <p className="bar next">
-        <span>
-          <Words line={next} />
-        </span>
-      </p>
+    <div className="bars scroll" key={now}>
+      <p className={lines[now]?.text ? "bar now" : "bar"}>{content(now)}</p>
+      <p className="bar">{content(now + 1)}</p>
     </div>
   );
 }

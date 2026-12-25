@@ -90,24 +90,9 @@ export function WholeSong({ song, yt, onBack }: Props) {
     );
   }
 
-  const now = lines.findLastIndex((l) => l.t <= time);
   return (
     <section className="lyrics">
-      {time < start && now + 1 < hidden[0] ? (
-        <Karaoke lines={lines.slice(0, hidden[0])} time={time} rate={rate} />
-      ) : (
-        <div className="bars">
-          {[now, now + 1].map((i) => (
-            <p key={i} className="bar" aria-label={hidden.includes(i) ? "Ligne cachée" : undefined}>
-              {hidden.includes(i) ? (
-                <Dashes line={lines[i]} progress={(time - lines[i].t) / sungLength(lines, i, rate)} />
-              ) : (
-                <span>{lines[i]?.text ? <Words line={lines[i]} /> : "♪"}</span>
-              )}
-            </p>
-          ))}
-        </div>
-      )}
+      <Karaoke lines={lines} time={time} isHidden={(i) => hidden.includes(i)} />
       <div className="row">
         <label className="check">
           <input type="checkbox" checked={secret} onChange={(e) => setSecret(e.target.checked)} />
@@ -131,9 +116,3 @@ export function WholeSong({ song, yt, onBack }: Props) {
     </section>
   );
 }
-
-/** Un tiret par mot ; ils s'allument au rythme du chant. */
-const Dashes = ({ line, progress }: { line: Line; progress: number }) => {
-  const words = toWords(line.text);
-  return words.map((_, k) => <i key={k} className={progress * words.length > k ? "dash lit" : "dash"} />);
-};

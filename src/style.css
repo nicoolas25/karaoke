@@ -46,7 +46,7 @@ body:has(.lyrics) .turn { animation-play-state: paused; }
 @keyframes fall { to { transform: translateY(110dvh) rotate(2turn); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .turn, .word { animation: none; }
+  .turn, .word, .scroll .bar > * { animation: none; }
   .confetti { display: none; }
 }
 
@@ -99,13 +99,11 @@ button:disabled { opacity: 0.5; cursor: default; }
     linear-gradient(90deg, #000 16px, transparent 16px calc(100% - 16px), #000 0) intersect,
     linear-gradient(#000 34%, transparent 34% 66%, #000 0);
 }
-/* Texte en ligne : le remplissage suit la phrase d'une ligne à l'autre. */
-.now { display: block; align-content: center; }
-.now span {
-  background: linear-gradient(90deg, var(--sung) var(--p), #fff var(--p));
-  background-clip: text;
-  color: transparent;
-}
+/* Bloc en cours : une teinte à peine plus claire. */
+.now { background: linear-gradient(#ffffff1f, #ffffff1f), var(--bar); }
+.scroll .bar { overflow: clip; overflow-clip-margin: 4px; }
+.scroll .bar > * { animation: scroll 0.3s ease-out; }
+@keyframes scroll { from { transform: translateY(48px); opacity: 0; } }
 .sung { display: block; color: var(--sung); cursor: text; }
 .word { display: inline-block; min-width: 38px; height: 1.2em; margin: 2px 4px; border-bottom: 3px solid var(--sung); vertical-align: bottom; animation: appear 0.35s backwards; }
 @keyframes appear { from { transform: scaleX(0); opacity: 0; } }
@@ -182,7 +180,6 @@ summary { min-height: 44px; align-content: center; cursor: pointer; }
 mark { background: none; color: inherit; text-decoration: underline 3px var(--diff); text-underline-offset: 4px; }
 .before { color: #fff; margin-right: 6px; }
 .dash { width: 30px; height: 1.1em; border-bottom: 3px solid #ffffff80; }
-.dash.lit { border-color: var(--sung); }
 .check-lines button { font-size: 20px; }
 .check-lines [aria-pressed="true"] { color: var(--bad); border-color: var(--bad); }
 .check-lines [aria-pressed="true"]::after { content: " ✗"; }
