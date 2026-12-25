@@ -10,11 +10,22 @@ const stats = await read("stats");
 // page du wiki → [décennie ou null, ...types]
 const tags = await read("tags");
 
+// Le wiki oublie souvent l'étiquette « rap » : toutes les chansons de ces artistes, déjà classés rap une fois, la reçoivent.
+// Les chanteurs invités sur un seul rap (Calogero, Angèle, Stromae, Vitaa…) n'y sont pas.
+const RAPPERS = new Set(
+  (
+    "Alonzo,Bigflo,Black M,Doc Gynéco,Gaël Faye,Gims,Hatik,Jul,Lomepal,Maître Gims,MC Solaar,Ménélik,Niska," +
+    "Oli,Orelsan,Roméo Elvis,Sexion d'Assaut,Soolking,Soprano"
+  ).split(","),
+);
+const isRap = (artist) => artist.split(/\s*(?:,|&| feat\.? | et | x | avec )\s*/).some((name) => RAPPERS.has(name));
+
 const catalogue = songs.map(({ page, artist, classic, same }) => {
   // Le wiki précise l'interprète entre parenthèses pour les titres homonymes.
   const title = page.replace(/\s*\([^)]*\)$/, "") || page;
   const key = `${title}|${artist}`;
   const [decade, ...types] = tags[page] ?? [];
+  if (isRap(artist) && !types.includes("rap")) types.push("rap");
   const [video, duration, unsynced] = videos[key] ?? [];
   return {
     title,
