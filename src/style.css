@@ -408,6 +408,8 @@ details section { display: grid; gap: 10px; }
 .board b { top: calc(50% - 17px); font-size: 30px; }
 .board :disabled { opacity: 0.3; }
 .three { grid-template-columns: repeat(3, 1fr); }
+.three button { padding-inline: 4px; }
+details > .tabs, details > .add { margin-top: 6px; }
 .players { flex-wrap: nowrap; }
 .ranking { width: 100%; border-spacing: 0 6px; }
 .ranking th { font-weight: 400; text-align: left; overflow-wrap: anywhere; }
@@ -420,8 +422,12 @@ details section { display: grid; gap: 10px; }
 .same-words .good { color: var(--good); border-color: var(--good); }
 .same-words .bad { color: var(--bad); border-color: var(--bad); }
 
+/* Vu de loin, tout est plus grand. En plein écran, .tv règle déjà les tailles. */
 @media (min-width: 1600px) and (min-height: 850px) {
-  .match { zoom: 1.4; }
+  .home, .tabbar, :root:not(.tv) .stage > :not(.player) { zoom: 1.4; }
+  :root:not(.tv) .stage { max-width: 1064px; }
+  /* « Chanter » reste à l'écran. */
+  :root:not(.tv) .stage:has(.choose) .player { width: calc(30dvh * 16 / 9); margin: auto; }
 }
 
 .synced { display: block; font: 700 14px/1.3 system-ui, sans-serif; letter-spacing: 0; text-transform: none; color: var(--good); }

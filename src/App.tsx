@@ -3,7 +3,7 @@ import { BackupPage } from "./BackupPage";
 import { REMIND, unsaved, type Saved } from "./backup";
 import { useDemo } from "./demo";
 import { draw } from "./draw";
-import { loadEntries, type Entry } from "./entries";
+import { loadEntries, ready, type Entry } from "./entries";
 import { FindVideo } from "./FindVideo";
 import { Game } from "./Game";
 import { Catalogue } from "./Catalogue";
@@ -16,7 +16,6 @@ import { StatsPage } from "./StatsPage";
 import { MatchPage } from "./MatchPage";
 import { MatchSong } from "./MatchSong";
 import { loadMatch, loadResults, saveMatch, saveResults, swapSong, type Match, type Result } from "./match";
-import { DemoSwitch } from "./DemoSwitch";
 import { MorePage } from "./MorePage";
 import { tabOf, Tabs, type Tab } from "./Tabs";
 import { loadRules, saveRules, type Rules } from "./rules";
@@ -25,7 +24,6 @@ import { KeyPage } from "./KeyPage";
 import { Setup } from "./Setup";
 import { loadLast, saveLast } from "./last";
 import { SongMenu } from "./SongMenu";
-import { Synced } from "./Synced";
 import { syncOf, keyOf, loadSongs, saveSongs, type Song } from "./songs";
 import { useNav } from "./nav";
 import { useTv, type Tv } from "./tv";
@@ -33,7 +31,7 @@ import { TvButtons } from "./TvControls";
 import { DisplayPage } from "./DisplayPage";
 import { aimText, FILTERS, SETTINGS, type Settings, type Step } from "./url";
 import { withShowLyrics } from "./wiki";
-import { useYouTube, videoId } from "./youtube";
+import { useYouTube } from "./youtube";
 
 export function App() {
   const [songs, setSongs] = useState(loadSongs);
@@ -164,10 +162,14 @@ export function App() {
     />
   );
 
+  // Au hasard depuis l'accueil : les chansons des deux dernières années.
+  const pickable = page.view === "home" ? ready(entries.filter((e) => e.classic[1] > 0), songs) : [];
+
   const list = filters && (
     <div hidden={page.view !== "list"}>
       <Catalogue
         songs={songs}
+        onSongs={update}
         filters={filters}
         onFilter={(filters) => tweak({ view: "list", filters })}
         onPick={open}
@@ -183,17 +185,11 @@ export function App() {
       {list}
       {page.view === "home" && (
         <Home
-          songs={songs}
-          entries={entries}
-          due={today.due.length + today.fresh.length}
+          due={today.due.length}
           unsaved={unsaved([...plays, ...results])}
           running={!!match}
-          demo={demo}
-          onDemo={setDemo}
           onGo={(view) => go({ view })}
-          onList={() => go({ view: "list", filters: filters ?? FILTERS })}
-          onOpen={open}
-          onSongs={update}
+          onDraw={pickable.length ? () => drawSong(pickable) : undefined}
         />
       )}
       {page.view === "find" && (
@@ -334,115 +330,40 @@ export function App() {
 }
 
 type HomeProps = {
-  songs: Song[];
-  entries: Entry[];
-  onList: () => void;
-  onGo: (view: "review" | "backup" | "match") => void;
-  /** Chansons à réviser aujourd'hui, et parties jouées depuis le dernier export. */
+  /** Passages à réviser aujourd'hui, et parties jouées depuis le dernier export. */
   due: number;
   unsaved: number;
   /** Un match est en cours. */
   running: boolean;
-  demo: boolean;
-  onDemo: (on: boolean) => void;
-  onOpen: (id: string, song?: Wanted) => void;
-  onSongs: (songs: Song[]) => void;
+  onGo: (view: "review" | "backup" | "match") => void;
+  /** Absent tant que la liste des chansons n'est pas chargée. */
+  onDraw?: () => void;
 };
 
-function Home({ songs, entries, due, unsaved, running, demo, onDemo, onList, onGo, onOpen, onSongs }: HomeProps) {
-  const [removed, setRemoved] = useState<{ song: Song; at: number }>();
-  const openSong = (s: Song) => onOpen(s.videoId, { title: s.title, artist: s.artist });
-  return (
-    <main className="home">
-      <h1>À vous de chanter</h1>
-      <p>La musique s'arrête, les paroles aussi. À vous de trouver la suite.</p>
-      <button className="main" onClick={onList}>
-        Chansons de l'émission
+/** De quoi jouer tout de suite ; le reste est dans les onglets. */
+const Home = ({ due, unsaved, running, onGo, onDraw }: HomeProps) => (
+  <main className="home">
+    <h1>À vous de chanter</h1>
+    <p>La musique s'arrête, les paroles aussi. À vous de trouver la suite.</p>
+    {running && (
+      <button className="main" onClick={() => onGo("match")}>
+        Reprendre le match
       </button>
-      <button onClick={() => onGo("review")}>Révision du jour{due > 0 && ` (${due})`}</button>
-      <button onClick={() => onGo("match")}>{running ? "Reprendre le match" : "Match à plusieurs"}</button>
-      <DemoSwitch demo={demo} onDemo={onDemo} />
-      {unsaved >= REMIND && (
-        <p className="warning">
-          <strong>{unsaved} parties ne sont pas sauvegardées.</strong> Elles ne sont que dans ce navigateur, qui peut
-          les effacer. <button onClick={() => onGo("backup")}>Les exporter</button>
-        </p>
-      )}
-      <AddSong onAdd={onOpen} />
-      {removed && (
-        <p className="warning undo" role="status">
-          <span>« {removed.song.title} » est retirée, avec son calage.</span>
-          <button
-            onClick={() => {
-              onSongs([...songs.slice(0, removed.at), removed.song, ...songs.slice(removed.at)]);
-              setRemoved(undefined);
-            }}
-          >
-            Annuler
-          </button>
-        </p>
-      )}
-      {songs.length > 0 && (
-        <>
-          <div className="row">
-            <h2>Mes chansons</h2>
-            <button onClick={() => openSong(songs[Math.floor(Math.random() * songs.length)])}>Au hasard</button>
-          </div>
-          <ul className="songs">
-            {songs.map((s) => (
-              <li key={s.videoId}>
-                <button className="card" onClick={() => openSong(s)}>
-                  <strong>{s.title}</strong>
-                  <span>{s.artist}</span>
-                  <Synced
-                    sync={syncOf(
-                      entries.find((e) => keyOf(e) === keyOf(s)),
-                      s,
-                    )}
-                  />
-                  {s.best > 0 && <b aria-label={`Record : ${s.best} points`}>{s.best}</b>}
-                </button>
-                <button className="quiet" aria-label={`Retirer ${s.title}`} onClick={() => {
-                    setRemoved({ song: s, at: songs.indexOf(s) });
-                    onSongs(songs.filter((x) => x !== s));
-                  }}
-                >
-                  ✕
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </main>
-  );
-}
-
-function AddSong({ onAdd }: { onAdd: (id: string) => void }) {
-  const [url, setUrl] = useState("");
-  const [error, setError] = useState("");
-  return (
-    <form
-      className="add"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const id = videoId(url);
-        if (id) onAdd(id);
-        else setError("Ce lien YouTube n'est pas reconnu.");
-      }}
-    >
-      <label htmlFor="url">Ajouter une chanson</label>
-      <div className="row">
-        <input id="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Lien YouTube" required />
-        <button className="main">Ajouter</button>
-      </div>
-      {error && <p className="error">{error}</p>}
-      <a href="https://www.youtube.com/" target="_blank" rel="noopener">
-        Chercher sur YouTube
-      </a>
-    </form>
-  );
-}
+    )}
+    <button className={due > 0 && !running ? "main" : ""} onClick={() => onGo("review")}>
+      Révision du jour{due > 0 && ` (${due})`}
+    </button>
+    <button className={due || running ? "" : "main"} disabled={!onDraw} onClick={onDraw}>
+      Tirer une chanson au hasard
+    </button>
+    {unsaved >= REMIND && (
+      <p className="warning">
+        <strong>{unsaved} parties ne sont pas sauvegardées.</strong> Elles ne sont que dans ce navigateur, qui peut les
+        effacer. <button onClick={() => onGo("backup")}>Les exporter</button>
+      </p>
+    )}
+  </main>
+);
 
 type ScreenProps = {
   id: string;

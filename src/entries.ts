@@ -1,6 +1,6 @@
 import type { Stats } from "./difficulty";
 import type { Wanted } from "./lyrics";
-import { keyOf, type Print } from "./songs";
+import { keyOf, type Print, type Song } from "./songs";
 import type { SongType } from "./url";
 
 /** Chanson de l'émission. Passages dans chaque liste : [depuis toujours, depuis 2 ans]. */
@@ -49,3 +49,12 @@ export const loadThemes = (): Promise<Themes> =>
       themes = undefined;
       throw e;
     }));
+
+/** Chansons jouables tout de suite, avec leur vidéo. */
+export const ready = (entries: Entry[], songs: Song[]): Entry[] => {
+  const own = new Map(songs.map((s) => [keyOf(s), s.videoId]));
+  return entries.flatMap((e) => {
+    const video = own.get(keyOf(e)) ?? (e.unsynced ? undefined : e.video);
+    return video ? [{ ...e, video }] : [];
+  });
+};

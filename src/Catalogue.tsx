@@ -1,23 +1,26 @@
 import { useEffect, useState } from "react";
-import { loadEntries, type Data, type Entry } from "./entries";
+import { loadEntries, ready, type Data, type Entry } from "./entries";
 import type { Wanted } from "./lyrics";
 import { describe, effort, level, LEVELS, type Stats } from "./difficulty";
 import { syncOf, type Song } from "./songs";
+import { MySongs } from "./MySongs";
 import { Synced } from "./Synced";
 import { normalize } from "./text";
 import { DECADES, SORTS, TYPES, type Filters, type SongType, type Sort } from "./url";
 
 type Props = {
   songs: Song[];
+  onSongs: (songs: Song[]) => void;
   filters: Filters;
   onFilter: (filters: Filters) => void;
-  onPick: (videoId: string, song: Wanted) => void;
+  onPick: (videoId: string, song?: Wanted) => void;
   onFind: (song: Wanted) => void;
   onDraw: (pool: Wanted[]) => void;
 };
 
 const PAGE = 50;
-const LISTS = { classic: "Classique", same: "Même chanson" } as const;
+const LISTS = { classic: "Classique", same: "Même chanson", mine: "Mes chansons" } as const;
+const LEVEL_NAMES = { ...LEVELS, inconnue: "Non mesurée" };
 const PERIODS = ["Depuis toujours", "Depuis 2 ans"];
 
 /** Du plus petit au plus grand. */
@@ -32,10 +35,12 @@ const ORDERS: Record<Sort, (stats: Stats) => number> = {
 const entries = <K extends string>(names: Record<K, string>) => Object.entries(names) as [K, string][];
 
 /** Chansons de l'émission, les plus jouées d'abord. */
-export function Catalogue({ songs, filters, onFilter, onPick, onFind, onDraw }: Props) {
+export function Catalogue({ songs, onSongs, filters, onFilter, onPick, onFind, onDraw }: Props) {
   const [data, setData] = useState<Data>();
   const [error, setError] = useState("");
-  const { list, period, query, decade, type, sort } = filters;
+  const { period, query, decade, type, sort } = filters;
+  const mine = filters.list === "mine";
+  const list = filters.list === "mine" ? "classic" : filters.list;
   const [shown, setShown] = useState(PAGE);
   const filter = (change: Partial<Filters>) => {
     onFilter({ ...filters, ...change });
@@ -74,18 +79,20 @@ export function Catalogue({ songs, filters, onFilter, onPick, onFind, onDraw }: 
   const rank = (e: Entry) => (sort && e.stats ? ORDERS[sort](e.stats) : Infinity);
   const found = listed.filter(matches({})).sort((a, b) => (sort && rank(a) - rank(b)) || mostPlayed(a, b));
 
-  // Au hasard : seulement les chansons jouables tout de suite.
-  const ready = found.flatMap((e) => {
-    const song = owned(e);
-    return song ? [{ ...e, video: song.videoId }] : e.video && !e.unsynced ? [e] : [];
-  });
+  const playable = ready(found, songs);
+  const chosen = [
+    decade && `années ${decade}`,
+    type && TYPES[type],
+    filters.level && LEVEL_NAMES[filters.level],
+    sort && SORTS[sort].toLowerCase(),
+  ].filter(Boolean);
 
   return (
     <main className="home">
-      <h2>Chansons de l'émission</h2>
-      <div className="tabs">
+      <h2>Chansons</h2>
+      <div className="tabs three">
         {(Object.keys(LISTS) as (keyof typeof LISTS)[]).map((l) => (
-          <button key={l} aria-pressed={l === list} onClick={() => filter({ list: l })}>
+          <button key={l} aria-pressed={l === filters.list} onClick={() => filter({ list: l })}>
             {LISTS[l]}
           </button>
         ))}
@@ -97,75 +104,96 @@ export function Catalogue({ songs, filters, onFilter, onPick, onFind, onDraw }: 
         value={query}
         onChange={(e) => filter({ query: e.target.value })}
       />
-      <div className="moments">
-        {([1, 0] as const).map((p) => (
-          <button key={p} aria-pressed={p === period} onClick={() => filter({ period: p })}>
-            {PERIODS[p]}
+      {mine ? (
+        <MySongs
+          songs={songs}
+          onSongs={onSongs}
+          entries={data?.songs ?? []}
+          query={query}
+          onOpen={onPick}
+          onDraw={onDraw}
+        />
+      ) : (
+        <>
+          <div className="moments">
+            {([1, 0] as const).map((p) => (
+              <button key={p} aria-pressed={p === period} onClick={() => filter({ period: p })}>
+                {PERIODS[p]}
+              </button>
+            ))}
+          </div>
+          <details>
+            <summary>Filtres et ordre{chosen.length > 0 && ` : ${chosen.join(", ")}`}</summary>
+            <div className="tabs">
+              <Select
+                label="Décennie"
+                all="Toutes décennies"
+                value={decade}
+                options={DECADES.map((d) => [d, `Années ${d}${count({ decade: d })}`])}
+                onChange={(value) => filter({ decade: Number(value) || undefined })}
+              />
+              <Select
+                label="Type de chanson"
+                all="Tous les types"
+                value={type}
+                options={entries(TYPES).map(([t, name]) => [t, name + count({ type: t })])}
+                onChange={(value) => filter({ type: value as SongType | undefined })}
+              />
+              <Select
+                label="Difficulté"
+                all="Toutes difficultés"
+                value={filters.level}
+                options={entries(LEVEL_NAMES).map(([l, name]) => [l, name + count({ level: l })])}
+                onChange={(value) => filter({ level: value as Filters["level"] })}
+              />
+              <Select
+                label="Ordre"
+                all="Les plus jouées"
+                value={sort}
+                options={entries(SORTS)}
+                onChange={(value) => filter({ sort: value as Sort | undefined })}
+              />
+            </div>
+          </details>
+          {error && <p className="error">{error}</p>}
+          <button className="main" disabled={!playable.length} onClick={() => onDraw(playable)}>
+            Tirer une chanson au hasard
           </button>
-        ))}
-      </div>
-      <div className="tabs">
-        <Select
-          label="Décennie"
-          all="Toutes décennies"
-          value={decade}
-          options={DECADES.map((d) => [d, `Années ${d}${count({ decade: d })}`])}
-          onChange={(value) => filter({ decade: Number(value) || undefined })}
-        />
-        <Select
-          label="Type de chanson"
-          all="Tous les types"
-          value={type}
-          options={entries(TYPES).map(([t, name]) => [t, name + count({ type: t })])}
-          onChange={(value) => filter({ type: value as SongType | undefined })}
-        />
-        <Select
-          label="Difficulté"
-          all="Toutes difficultés"
-          value={filters.level}
-          options={entries({ ...LEVELS, inconnue: "Non mesurée" }).map(([l, name]) => [l, name + count({ level: l })])}
-          onChange={(value) => filter({ level: value as Filters["level"] })}
-        />
-        <Select
-          label="Ordre"
-          all="Les plus jouées"
-          value={sort}
-          options={entries(SORTS)}
-          onChange={(value) => filter({ sort: value as Sort | undefined })}
-        />
-      </div>
-      {error && <p className="error">{error}</p>}
-      <button className="main" disabled={!ready.length} onClick={() => onDraw(ready)}>
-        Tirer une chanson au hasard
-      </button>
-      {data && (
-        <p>
-          {found.length} chansons, dont {found.filter((e) => e.video).length} prêtes à jouer. Pour les autres, en
-          pointillés, il reste à choisir la vidéo. À droite, le nombre de passages dans cette liste. La difficulté
-          additionne les mots à retenir (sans les lignes répétées) et le débit en mots par minute.
-        </p>
-      )}
-      <ul className="songs">
-        {found.slice(0, shown).map((e) => (
-          <li key={`${e.title}|${e.artist}`}>
-            <button className={`card ${owned(e) ? "owned" : e.video ? "" : "todo"}`} onClick={() => pick(e)}>
-              <strong>{e.title}</strong>
-              <span>{e.artist}</span>
-              <Synced sync={syncOf(e, owned(e))} />
-              {e.stats && <small>{describe(e.stats)}</small>}
-              <b aria-label={`${e[list][period]} passages`}>{e[list][period]}</b>
-            </button>
-          </li>
-        ))}
-      </ul>
-      {found.length > shown && <button onClick={() => setShown(shown + PAGE)}>Afficher plus</button>}
-      {data && (
-        <small>
-          Données du <a href="https://n-oubliez-pas-les-paroles.fandom.com/fr/">wiki Fandom NOPLP</a> (
-          <a href="https://creativecommons.org/licenses/by-sa/3.0/deed.fr">CC BY-SA</a>), jusqu'au{" "}
-          {new Date(`${data.updated}T12:00`).toLocaleDateString("fr-FR")}. Passages d'avant mai 2026 comptés par{" "}
-          <a href="https://github.com/MickaelFontes/noplp-stats">noplp-stats</a>.
-        </small>
+          {data && (
+            <details>
+              <summary>
+                {found.length} chansons, dont {found.filter((e) => e.video).length} prêtes à jouer
+              </summary>
+              <p>
+                Pour les autres, en pointillés, il reste à choisir la vidéo. À droite, le nombre de passages dans cette
+                liste. La difficulté additionne les mots à retenir (sans les lignes répétées) et le débit en mots par
+                minute.
+              </p>
+            </details>
+          )}
+          <ul className="songs">
+            {found.slice(0, shown).map((e) => (
+              <li key={`${e.title}|${e.artist}`}>
+                <button className={`card ${owned(e) ? "owned" : e.video ? "" : "todo"}`} onClick={() => pick(e)}>
+                  <strong>{e.title}</strong>
+                  <span>{e.artist}</span>
+                  <Synced sync={syncOf(e, owned(e))} />
+                  {e.stats && <small>{describe(e.stats)}</small>}
+                  <b aria-label={`${e[list][period]} passages`}>{e[list][period]}</b>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {found.length > shown && <button onClick={() => setShown(shown + PAGE)}>Afficher plus</button>}
+          {data && (
+            <small>
+              Données du <a href="https://n-oubliez-pas-les-paroles.fandom.com/fr/">wiki Fandom NOPLP</a> (
+              <a href="https://creativecommons.org/licenses/by-sa/3.0/deed.fr">CC BY-SA</a>), jusqu'au{" "}
+              {new Date(`${data.updated}T12:00`).toLocaleDateString("fr-FR")}. Passages d'avant mai 2026 comptés par{" "}
+              <a href="https://github.com/MickaelFontes/noplp-stats">noplp-stats</a>.
+            </small>
+          )}
+        </>
       )}
     </main>
   );

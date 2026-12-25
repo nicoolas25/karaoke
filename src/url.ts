@@ -31,7 +31,7 @@ export const SORTS = {
 export type Sort = keyof typeof SORTS;
 
 export type Filters = {
-  list: "classic" | "same";
+  list: "classic" | "same" | "mine";
   period: 0 | 1;
   query: string;
   /** Première année : 1980 pour les années 80. */
@@ -74,7 +74,7 @@ export const DECADES = [2020, 2010, 2000, 1990, 1980, 1970, 1960, 1950, 1940, 19
 export const FILTERS: Filters = { list: "classic", period: 1, query: "" };
 export const SETTINGS: Settings = { size: 5, moment: "Au hasard", passage: "tous", short: false };
 
-const LISTS = { classic: "classique", same: "meme-chanson" };
+const LISTS = { classic: "classique", same: "meme-chanson", mine: "mes-chansons" };
 const STEPS = { edit: "calage", play: "jeu", whole: "entiere" };
 const PAGES = {
   review: "revision",

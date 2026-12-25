@@ -5,6 +5,9 @@ import { layoutOf, loadDisplay, saveDisplay, ZOOM, zoomTo, type Display } from "
 /** iPhone ne sait pas mettre une page en plein écran. */
 export const canFill = () => document.fullscreenEnabled;
 
+/** Télé, vidéoprojecteur ou ordinateur : les flèches y passent d'un bouton à l'autre, sur tous les écrans. */
+const BIG = "(min-width: 900px) and (min-height: 521px)";
+
 /** Mode télé : plein écran, en paysage, écran toujours allumé. Le bouton « retour » d'Android en sort aussi. */
 export function useTv() {
   const [tv, setTv] = useState(!!document.fullscreenElement);
@@ -23,10 +26,11 @@ export function useTv() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
-      // Hors plein écran, les flèches gardent leur rôle, sauf pour qui navigue déjà au clavier.
-      if ((tv || document.activeElement?.matches("button:focus-visible")) && moveFocus(e.key)) e.preventDefault();
+      // Sur un téléphone hors plein écran, les flèches gardent leur rôle, sauf pour qui navigue déjà au clavier.
+      const arrows = tv || matchMedia(BIG).matches;
+      if ((arrows || document.activeElement?.matches("button:focus-visible")) && moveFocus(e.key)) e.preventDefault();
       // Les flèches ne changent plus la valeur d'une liste : Entrée l'ouvre.
-      if (tv && e.key === "Enter" && document.activeElement instanceof HTMLSelectElement) {
+      if (arrows && e.key === "Enter" && document.activeElement instanceof HTMLSelectElement) {
         e.preventDefault();
         document.activeElement.showPicker?.();
       }
