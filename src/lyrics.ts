@@ -24,8 +24,10 @@ export const cleanTitle = (title: string) =>
     .trim();
 
 /** Ne garde que les paroles horodatées. */
-export async function searchLyrics(query: string): Promise<Track[]> {
-  const res = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(query)}`);
+export const searchLyrics = (query: string) => search({ q: query });
+
+async function search(params: Record<string, string>): Promise<Track[]> {
+  const res = await fetch(`https://lrclib.net/api/search?${new URLSearchParams(params)}`);
   if (!res.ok) throw new Error(`LRCLIB a répondu ${res.status}`);
   const tracks: Track[] = await res.json();
   return tracks.filter((t) => t.syncedLyrics);
@@ -38,12 +40,17 @@ export const byDuration = (tracks: Track[], duration: number) => {
 };
 
 /** Paroles d'une chanson dont on connaît le titre et l'interprète. */
-export async function findKnown({ title, artist }: Wanted) {
+export async function findKnown({ title, artist, duration }: Wanted) {
   const plain = title.replace(/\([^)]*\)/g, " ").trim() || title;
   const lead = artist.split(/ feat\.? | & | et |, /i)[0];
+  const fits = (t: Track) => !duration || Math.abs((t.duration ?? Infinity) - duration) <= 1;
   for (const query of [`${lead} ${plain}`, plain]) {
     const tracks = await searchLyrics(query);
-    if (tracks.length) return { query, tracks };
+    if (tracks.some(fits)) return { query, tracks };
+    // LRCLIB ne donne que 20 réponses : la version de même durée que la vidéo est parfois dans une autre recherche.
+    const others = await search({ track_name: plain, artist_name: lead }).catch(() => []);
+    const all = [...new Map([...tracks, ...others].map((t) => [t.id, t])).values()];
+    if (all.length) return { query, tracks: all };
   }
   return { query: `${lead} ${plain}`, tracks: [] };
 }
