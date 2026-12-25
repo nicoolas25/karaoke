@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
 import { parseLrc } from "./game";
 import { byDuration, cleanTitle, findKnown, findLyrics, searchLyrics, type Track, type Wanted } from "./lyrics";
+import { Offset } from "./Offset";
 import type { Song } from "./songs";
 import type { useYouTube } from "./youtube";
 
 type Props = { id: string; wanted?: Wanted; song?: Song; yt: ReturnType<typeof useYouTube>; onSave: (s: Song) => void };
-
-const REACH = 2;
-const FINE = 0.05;
 
 /** Trouve les paroles puis les cale sur la vidéo. */
 export function Setup({ id, wanted, song, yt, onSave }: Props) {
@@ -17,14 +15,6 @@ export function Setup({ id, wanted, song, yt, onSave }: Props) {
   const [pasted, setPasted] = useState("");
   const [status, setStatus] = useState(song ? "" : "Recherche des paroles…");
   const [offset, setOffset] = useState(song?.offset ?? 0);
-  // Le slider couvre REACH secondes de part et d'autre du dernier calage au toucher.
-  const [center, setCenter] = useState(offset);
-  const moveTo = (value: number) => {
-    setOffset(value);
-    setCenter(value);
-  };
-  const nudge = (step: number) =>
-    Math.abs(offset + step - center) > REACH ? moveTo(offset + step) : setOffset(offset + step);
   const { title, author } = yt.info;
   const duration = wanted?.duration ?? yt.info.duration;
 
@@ -127,36 +117,14 @@ export function Setup({ id, wanted, song, yt, onSave }: Props) {
                 <button
                   className={from + i === at && time >= l.t ? "now" : ""}
                   disabled={!yt.playing}
-                  onClick={() => moveTo(yt.player.current!.getCurrentTime() - l.t)}
+                  onClick={() => setOffset(yt.player.current!.getCurrentTime() - l.t)}
                 >
                   {l.text}
                 </button>
               </li>
             ))}
           </ol>
-          <div className="offset">
-            <output>
-              Décalage : {offset < 0 ? "−" : "+"}
-              {Math.abs(offset).toFixed(2).replace(".", ",")} s
-            </output>
-            <button aria-label="Paroles plus tôt de 0,05 s" onClick={() => nudge(-FINE)}>
-              −
-            </button>
-            <input
-              type="range"
-              aria-label="Décalage des paroles"
-              min={center - REACH}
-              max={center + REACH}
-              step={FINE}
-              value={offset}
-              onChange={(e) => setOffset(Number(e.target.value))}
-            />
-            <button aria-label="Paroles plus tard de 0,05 s" onClick={() => nudge(FINE)}>
-              +
-            </button>
-            <small>Paroles plus tôt</small>
-            <small>Paroles plus tard</small>
-          </div>
+          <Offset offset={offset} onOffset={setOffset} />
           <button className="main" onClick={save}>
             C'est calé, jouer
           </button>

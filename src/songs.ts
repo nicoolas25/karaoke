@@ -31,6 +31,10 @@ const KEY = "chansons";
 
 export const keyOf = (s: { title: string; artist: string }) => `${s.title}|${s.artist}`;
 
+/** Chanson calée à la main, sur cet appareil ou par le site, pour la vidéo qu'elle utilise. */
+export const isSynced = (entry?: { video?: string; sync?: unknown }, song?: Song) =>
+  song ? !!song.saved || song.offset !== 0 || (!!entry?.sync && entry.video === song.videoId) : !!entry?.sync;
+
 export const printOf = (lines: Line[]): Print => [lines.length, lines[0].t, lines.at(-1)!.t];
 export const samePrint = (a: Print, b: Print) => a.every((v, i) => Math.abs(v - b[i]) < 0.02);
 

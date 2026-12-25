@@ -43,6 +43,8 @@ export type Match = {
   /** Un tableau commun à deux joueurs, comme dans l'émission ; sinon un par joueur. */
   boards: Cell[][];
   turns: Turn[];
+  /** Début déjà entendu ou vu de la chanson en cours : la coupure tombe à partir de cette ligne. */
+  seen?: { song: string; line: number };
   /** Chanson choisie, pas encore chantée. */
   pending?: { cell: number; song: string; aim?: Aim };
   same: {
@@ -51,6 +53,10 @@ export type Match = {
     scores: (number | null)[];
     /** Mots manquants de la chanson, connus une fois ses paroles chargées. */
     total?: number;
+    /** Première ligne qui peut avoir des mots cachés, fixée par le premier à chanter. */
+    from?: number;
+    /** Les mots cachés changent de lignes quand on les a déjà vus. */
+    shifted?: boolean;
   };
   /** Finale du vainqueur ; absente si on n'en veut pas. */
   final?: {
@@ -289,32 +295,67 @@ export const toResult = (m: Match): Result => ({
   }),
 });
 
-/** Coupure d'un thème : de la bonne longueur si la chanson le permet, sinon la plus proche. */
+/** Lignes chantées, hors silences. */
+export const sungLines = (lines: Line[]) => lines.flatMap((l, i) => (toWords(l.text).length ? [i] : []));
+
+/** Premières lignes chantées, montrées pour caler : jamais de mots cachés dedans. */
+export const INTRO = 4;
+
+/** Première ligne où une coupure est permise dans la chanson `song`. */
+export const openLine = (m: Match, song: string, lines: Line[]) =>
+  Math.max(sungLines(lines)[INTRO] ?? 0, m.seen?.song === song ? m.seen.line : 0);
+
+/** Note ce qui a été entendu ou vu d'une chanson, pour que la coupure tombe après. */
+export const markSeen = (m: Match, song: string, line: number): Match => ({
+  ...m,
+  seen: { song, line: Math.max(line, m.seen?.song === song ? m.seen.line : 0) },
+});
+
+/** Coupure d'un thème, à partir de la ligne `open` : de la bonne longueur si la chanson le permet, sinon la plus proche. */
 export function themeGap(
   lines: Line[],
   points: number,
   asked: string[] | undefined,
   rules: Rules,
+  open = 0,
   random: Random = Math.random,
 ): Gap | null {
   const range = LEVELS.find((l) => l.points === points)!.words;
   const wanted = between(range, random);
   const sizes = Array.from({ length: 12 }, (_, i) => i + 1).sort((a, b) => Math.abs(a - wanted) - Math.abs(b - wanted));
   // Les passages plus courts ou plus longs que le palier fausseraient la partie.
-  const fixed = { ...rules, askedMargin: 0 };
-  for (const loose of [fixed, { ...fixed, heard: 100, lineEnd: false, startZone: 0, endZone: 100 }])
-    for (const size of sizes) {
-      const gap = pickGap(lines, size, "Au hasard", "tous", { asked, rules: loose, random });
-      if (gap) return gap;
-    }
+  const skip = (line: number) => Math.max(rules.skipped, sungLines(lines).filter((i) => i < line).length);
+  const intro = sungLines(lines)[INTRO] ?? 0;
+  // Faute de place après `open`, on revient avant, mais pas sur le passage qu'on vient de voir.
+  for (const [from, played] of [
+    [open, new Set<number>()],
+    [intro, new Set([open - 1])],
+  ] as const) {
+    const fixed = { ...rules, askedMargin: 0, replay: false, skipped: skip(from) };
+    for (const loose of [fixed, { ...fixed, heard: 100, lineEnd: false, startZone: 0, endZone: 100 }])
+      for (const size of sizes) {
+        const gap = pickGap(lines, size, "Au hasard", "tous", { asked, rules: loose, played, random });
+        if (gap) return gap;
+      }
+  }
   return null;
 }
 
-/** Passages de la finale, de plus en plus longs, répartis du début à la fin de la chanson. */
-export function finalAims(lines: Line[], rules: Rules, random: Random = Math.random): Aim[] {
-  const aims: Aim[] = [];
-  let after = 0;
+/**
+ * Passages de la finale, de plus en plus longs, répartis du début à la fin de la chanson, à partir de la ligne `open`.
+ * `kept` : paliers déjà tirés, à garder.
+ */
+export function finalAims(
+  lines: Line[],
+  rules: Rules,
+  open = 0,
+  kept: Aim[] = [],
+  random: Random = Math.random,
+): Aim[] {
+  const aims = [...kept];
+  let after = open - 1;
   for (const [k, { words }] of FINAL.entries()) {
+    if (k < kept.length) continue;
     const wanted = between(words, random);
     const sizes = Array.from({ length: words[1] - words[0] + 1 }, (_, i) => words[0] + i).sort(
       (a, b) => Math.abs(a - wanted) - Math.abs(b - wanted),
@@ -339,15 +380,15 @@ export function finalAims(lines: Line[], rules: Rules, random: Random = Math.ran
   return aims;
 }
 
-/** Mots cachés de « la même chanson » : une ligne sur deux, de plus en plus de mots. */
+/** Mots cachés de « la même chanson », à partir de la ligne `open` : une ligne sur deux, de plus en plus de mots. */
 export type Hole = { line: number; from: number; words: string[] };
-export function sameHoles(lines: Line[]): Hole[] {
+export function sameHoles(lines: Line[], open = 0, shifted = false): Hole[] {
   const sung = lines.flatMap((l, line) => {
     const words = toWords(l.text);
     return words.length ? [{ line, words }] : [];
   });
   return sung.flatMap(({ line, words }, i) => {
-    if (i < 3 || i % 2 === 0 || isFiller(words)) return [];
+    if (line < open || i % 2 === (shifted ? 1 : 0) || isFiller(words)) return [];
     const count = Math.min(words.length, 2 + Math.floor((6 * i) / sung.length));
     return [{ line, from: words.length - count, words: words.slice(-count) }];
   });

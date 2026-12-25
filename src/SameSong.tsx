@@ -12,11 +12,13 @@ type Props = {
   player: string;
   /** Mots à trouver pour passer en tête ; null pour le premier à chanter. */
   goal: number | null;
+  /** Des mots cachés ont été dévoilés. */
+  onSeen: () => void;
   onDone: (words: number) => void;
 };
 
 /** « La même chanson » : on chante sans s'arrêter, des mots manquent, et la première erreur met fin au tour. */
-export function SameSong({ song, holes, yt, player, goal, onDone }: Props) {
+export function SameSong({ song, holes, yt, player, goal, onSeen, onDone }: Props) {
   const { lines, offset } = song;
   const rate = pace(lines);
   const [stopped, setStopped] = useState(false);
@@ -40,6 +42,9 @@ export function SameSong({ song, holes, yt, player, goal, onDone }: Props) {
   useEffect(() => {
     if (yt.playing && yt.time - offset < lines[holes[0].line].t) setArmed(true);
   }, [yt.playing, yt.time]);
+  useEffect(() => {
+    if (passed.length || stopped) onSeen();
+  }, [passed.length > 0, stopped]);
   useEffect(() => {
     if (passed.length === holes.length) setStopped(true);
   }, [passed.length]);

@@ -22,7 +22,8 @@ import { tabOf, Tabs, type Tab } from "./Tabs";
 import { loadRules, saveRules, type Rules } from "./rules";
 import { RulesPage } from "./RulesPage";
 import { Setup } from "./Setup";
-import { keyOf, loadSongs, saveSongs, type Song } from "./songs";
+import { Synced } from "./Synced";
+import { isSynced, keyOf, loadSongs, saveSongs, type Song } from "./songs";
 import { useNav } from "./nav";
 import { useTv, type Tv } from "./tv";
 import { TvButtons } from "./TvControls";
@@ -145,6 +146,7 @@ export function App() {
       match={match}
       results={results}
       entries={entries}
+      songs={songs}
       onMatch={changeMatch}
       onResults={changeResults}
       onSing={(next) => {
@@ -175,6 +177,7 @@ export function App() {
       {page.view === "home" && (
         <Home
           songs={songs}
+          entries={entries}
           due={today.due.length + today.fresh.length}
           unsaved={unsaved([...plays, ...results])}
           running={!!match}
@@ -256,6 +259,8 @@ export function App() {
             tv={tv}
             demo={demo}
             onPlay={notePlay}
+            onForget={(date) => changePlays(plays.filter((p) => p.date !== date))}
+            onSave={save}
             onMatch={changeMatch}
             onSwap={(song) => {
               changeMatch(swapSong(match, entries, song));
@@ -273,6 +278,7 @@ export function App() {
           id={page.id}
           wanted={page.wanted}
           song={songs.find((s) => s.videoId === page.id)}
+          entry={entries.find((e) => e.video === page.id)}
           step={page.step}
           settings={page.settings}
           rules={rules}
@@ -300,6 +306,7 @@ export function App() {
 
 type HomeProps = {
   songs: Song[];
+  entries: Entry[];
   onList: () => void;
   onGo: (view: "review" | "backup" | "match") => void;
   /** Chansons à réviser aujourd'hui, et parties jouées depuis le dernier export. */
@@ -313,7 +320,7 @@ type HomeProps = {
   onRemove: (s: Song) => void;
 };
 
-function Home({ songs, due, unsaved, running, demo, onDemo, onList, onGo, onOpen, onRemove }: HomeProps) {
+function Home({ songs, entries, due, unsaved, running, demo, onDemo, onList, onGo, onOpen, onRemove }: HomeProps) {
   const openSong = (s: Song) => onOpen(s.videoId, { title: s.title, artist: s.artist });
   return (
     <main className="home">
@@ -344,6 +351,10 @@ function Home({ songs, due, unsaved, running, demo, onDemo, onList, onGo, onOpen
                 <button className="card" onClick={() => openSong(s)}>
                   <strong>{s.title}</strong>
                   <span>{s.artist}</span>
+                  {isSynced(
+                    entries.find((e) => keyOf(e) === keyOf(s)),
+                    s,
+                  ) && <Synced />}
                   {s.best > 0 && <b aria-label={`Record : ${s.best} points`}>{s.best}</b>}
                 </button>
                 <button className="quiet" aria-label={`Retirer ${s.title}`} onClick={() => onRemove(s)}>
@@ -388,6 +399,7 @@ type ScreenProps = {
   id: string;
   wanted?: Wanted;
   song?: Song;
+  entry?: Entry;
   step?: Step;
   settings: Settings;
   rules: Rules;
@@ -409,6 +421,7 @@ function SongScreen({
   id,
   wanted,
   song,
+  entry,
   step,
   settings,
   rules,
@@ -464,7 +477,7 @@ function SongScreen({
         </button>
         {song && !editing && (
           <button className="quiet" onClick={() => onStep("edit")}>
-            Caler
+            {isSynced(entry, song) ? "Recaler" : "Caler"}
           </button>
         )}
         <button className="quiet" onClick={() => onReplace(song ?? wanted ?? { title: "", artist: "" })}>
@@ -485,6 +498,7 @@ function SongScreen({
       ) : song && !editing && song.lines.length ? (
         <Game
           song={song}
+          synced={isSynced(entry, song)}
           yt={yt}
           step={step}
           settings={settings}

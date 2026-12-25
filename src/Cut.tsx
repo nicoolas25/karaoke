@@ -23,6 +23,8 @@ type Props = {
   onResult: (answer: Answer) => void;
   title: (answer: Answer) => string;
   why?: string;
+  /** La musique s'est arrêtée : les mots ont pu être entendus ou vus. */
+  onStop?: () => void;
   /** Boutons pour la suite. */
   children: ReactNode;
 };
@@ -58,6 +60,7 @@ export function Cut(props: Props) {
     else if (armed.current) {
       yt.player.current?.pauseVideo();
       setPhase("guess");
+      props.onStop?.();
     }
   }, [phase, yt.playing, time, cut]);
 

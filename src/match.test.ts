@@ -6,6 +6,9 @@ import {
   endSame,
   endTurn,
   finalAims,
+  INTRO,
+  markSeen,
+  openLine,
   LEVELS,
   newMatch,
   phaseOf,
@@ -135,17 +138,44 @@ test("les mots manquants suivent les paliers", () => {
     text: Array.from({ length: 5 + (i % 5) }, (_, k) => `${words[(i + k) % 12]}${i}${"abcdefghi"[k]}`).join(" "),
   }));
   for (const { points, words: range } of LEVELS) {
-    const gap = themeGap(lines, points, [], RULES, seeded(points))!;
+    const gap = themeGap(lines, points, [], RULES, 0, seeded(points))!;
     expect(gap.words.length).toBeGreaterThanOrEqual(range[0]);
     expect(gap.words.length).toBeLessThanOrEqual(range[1]);
   }
-  const aims = finalAims(lines, RULES, seeded(5));
+  const aims = finalAims(lines, RULES, 0, [], seeded(5));
   expect(aims).toHaveLength(5);
   const places = aims.map((a) => locate(lines, a)!);
   places.slice(1).forEach((p, i) => expect(p.line).toBeGreaterThan(places[i].last));
   expect(aims[4].size).toBeGreaterThanOrEqual(13);
   expect(places[4].line).toBeGreaterThan(30);
-  const holes = sameHoles(lines);
+  const holes = sameHoles(lines, 3);
   expect(holes[0].line).toBe(3);
   expect(holes.at(-1)!.words.length).toBeGreaterThan(holes[0].words.length);
+});
+
+test("après un calage, rien ne tombe dans les lignes entendues", () => {
+  const lines = Array.from({ length: 40 }, (_, i) => ({
+    t: 4 * i,
+    text: `${words[i % 12]} un${i} deux${i} trois${i}`,
+  }));
+  const m = start(["Ana", "Bob"]);
+  expect(openLine(m, "x", lines)).toBe(INTRO);
+  const heard = markSeen(m, "x", 9);
+  expect(openLine(heard, "x", lines)).toBe(9);
+  expect(openLine(heard, "autre", lines)).toBe(INTRO);
+  for (let i = 0; i < 30; i++) {
+    expect(themeGap(lines, 30, [], RULES, 9, seeded(i))!.line).toBeGreaterThanOrEqual(9);
+    // Plus de place après : une autre coupure, avant.
+    const early = themeGap(lines, 30, [], RULES, 40, seeded(i))!;
+    expect(early.line).toBeGreaterThanOrEqual(INTRO);
+    expect(early.line + early.spans - 1).not.toBe(39);
+  }
+  const aims = finalAims(lines, RULES, 9, [], seeded(2));
+  expect(locate(lines, aims[0])!.line).toBeGreaterThanOrEqual(9);
+  const redrawn = finalAims(lines, RULES, 20, aims.slice(0, 1), seeded(3));
+  expect(redrawn[0]).toEqual(aims[0]);
+  expect(locate(lines, redrawn[1])!.line).toBeGreaterThanOrEqual(20);
+  const holes = sameHoles(lines, 9);
+  expect(holes.every((h) => h.line >= 9)).toBe(true);
+  expect(sameHoles(lines, 9, true).some((h) => holes.some((o) => o.line === h.line))).toBe(false);
 });

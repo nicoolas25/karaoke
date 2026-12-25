@@ -17,6 +17,7 @@ import type { Aim, Play } from "./history";
 import { Lyrics } from "./Lyrics";
 import { describe, measure } from "./difficulty";
 import { RULES, type Rules } from "./rules";
+import { Synced } from "./Synced";
 import { Structure } from "./Structure";
 import type { Song } from "./songs";
 import { analyse } from "./structure";
@@ -26,6 +27,7 @@ import type { useYouTube } from "./youtube";
 
 type Props = {
   song: Song;
+  synced: boolean;
   yt: ReturnType<typeof useYouTube>;
   step?: Step;
   settings: Settings;
@@ -45,6 +47,7 @@ const PASSAGES: Record<Passage, string> = { tous: "Tous", refrain: "Refrain", co
 
 export function Game({
   song: saved,
+  synced,
   yt,
   step,
   settings,
@@ -109,6 +112,7 @@ export function Game({
         <div className="card">
           <strong>{song.title}</strong>
           <span>{song.artist}</span>
+          {synced && <Synced />}
           {stats && <small>{describe(stats)}</small>}
         </div>
         <label className="size">

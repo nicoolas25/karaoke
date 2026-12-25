@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { aimAt } from "./aim";
 import type { Play } from "./history";
 import { analyse } from "./structure";
@@ -12,6 +12,8 @@ import {
   endTurn,
   FINAL,
   finalAims,
+  markSeen,
+  openLine,
   phaseOf,
   playerOf,
   sameHoles,
@@ -20,10 +22,12 @@ import {
   toBeat,
   type Match,
 } from "./match";
+import { MatchSync } from "./MatchSync";
+import { seconds } from "./Offset";
 import { prepare } from "./restore";
 import type { Rules } from "./rules";
 import { SameSong } from "./SameSong";
-import { keyOf, type Song } from "./songs";
+import { isSynced, keyOf, type Song } from "./songs";
 import type { Tv } from "./tv";
 import { TvButtons } from "./TvControls";
 import { useYouTube } from "./youtube";
@@ -37,6 +41,10 @@ type Props = {
   demo: boolean;
   /** Tour du joueur dont les progrès sont suivis. */
   onPlay: (play: Play) => void;
+  /** Oublie une partie notée, quand le tour est rejoué. */
+  onForget: (date: number) => void;
+  /** Garde le calage de la chanson. */
+  onSave: (song: Song) => void;
   onMatch: (match: Match) => void;
   /** La chanson ne marche pas : une autre la remplace. */
   onSwap: (song: string) => void;
@@ -54,20 +62,68 @@ export const songOf = (m: Match) => {
 /** Le tour d'un joueur, du lancement de la chanson au résultat ; `board` quand il n'y a rien à chanter. */
 export function MatchSong({ board, ...props }: Props & { board: ReactNode }) {
   // Le résultat reste affiché après avoir été noté dans le match.
-  const [start] = useState(props.match);
+  const [start, setStart] = useState(props.match);
   const key = songOf(start);
   if (!key) return board;
   const entry = props.entries.find((e) => keyOf(e) === key);
-  return entry ? <Singing {...props} start={start} entry={entry} /> : <Unfit onSwap={() => props.onSwap(key)} />;
+  return entry ? (
+    <Singing {...props} start={start} onStart={setStart} entry={entry} />
+  ) : (
+    <Unfit onSwap={() => props.onSwap(key)} />
+  );
 }
 
-function Singing(props: Props & { start: Match; entry: Entry }) {
-  const { start, entry, songs, tv, demo, onSwap, onBack } = props;
+type SingingProps = Props & { start: Match; onStart: (match: Match) => void; entry: Entry };
+
+function Singing(props: SingingProps) {
+  const { start, onStart, entry, songs, tv, demo, onMatch, onForget, onSave, onSwap, onBack } = props;
   const key = keyOf(entry);
   const owned = songs.find((s) => keyOf(s) === key);
   const id = owned?.videoId ?? entry.video!;
   const yt = useYouTube(id);
   const [song, setSong] = useState<Song | null>();
+  const [step, setStep] = useState<"ready" | "sync" | "sing">(
+    // Déjà calée : on chante tout de suite.
+    isSynced(
+      entry,
+      songs.find((s) => keyOf(s) === keyOf(entry)),
+    )
+      ? "sing"
+      : "ready",
+  );
+  /** Chaque essai repart de zéro. */
+  const [round, setRound] = useState(0);
+  /** Les mots cachés ont pu être entendus ou vus : rejouer demande une autre coupure. */
+  const [seen, setSeen] = useState(false);
+  /** Date de la partie notée dans les progrès pendant ce tour. */
+  const noted = useRef(0);
+  /** Match à reprendre pour rejouer ce tour. */
+  const again = useRef<(seen: boolean) => Match>(() => start);
+
+  const setOffset = (offset: number) => {
+    const next = { ...song!, offset, saved: Date.now() };
+    setSong(next);
+    onSave(next);
+  };
+  const restart = (next: Match, step: "sync" | "sing") => {
+    onMatch(next);
+    onStart(next);
+    setSeen(false);
+    setRound(round + 1);
+    setStep(step);
+  };
+  const retry = (step: "sync" | "sing") => {
+    if (noted.current) onForget(noted.current);
+    noted.current = 0;
+    restart(again.current(seen), step);
+  };
+  const synced = (heard: number) => {
+    const { lines, offset } = song!;
+    // Même sans rien changer, le calage est vérifié.
+    setOffset(offset);
+    const line = lines.findIndex((l) => l.t + offset > heard);
+    restart(markSeen(start, key, line < 0 ? lines.length : line), "sing");
+  };
 
   useEffect(() => {
     let alive = true;
@@ -105,7 +161,52 @@ function Singing(props: Props & { start: Match; entry: Entry }) {
       <div className="player" ref={yt.host} />
       {yt.error && <p className="error">{yt.error}</p>}
       {song && yt.ready ? (
-        <Task {...props} song={song} yt={yt} />
+        step === "sing" ? (
+          <>
+            <Task
+              key={round}
+              {...props}
+              song={song}
+              yt={yt}
+              noted={noted}
+              again={again}
+              onSeen={() => setSeen(true)}
+              onNext={() => {
+                noted.current = 0;
+                setSeen(false);
+              }}
+            />
+            <div className="row tools" role="group" aria-label="Calage des paroles">
+              <button className="quiet" aria-label="Paroles plus tôt" onClick={() => setOffset(song.offset - 0.1)}>
+                −
+              </button>
+              <span>Paroles {seconds(song.offset)}</span>
+              <button className="quiet" aria-label="Paroles plus tard" onClick={() => setOffset(song.offset + 0.1)}>
+                +
+              </button>
+              <button className="quiet" onClick={() => retry("sing")}>
+                {seen ? "Rejouer autrement" : "Recommencer"}
+              </button>
+              <button className="quiet" onClick={() => retry("sync")}>
+                Recaler
+              </button>
+            </div>
+          </>
+        ) : step === "sync" ? (
+          <MatchSync song={song} yt={yt} onOffset={setOffset} onDone={synced} />
+        ) : (
+          <section className="lyrics">
+            <h2>{start.players[playerOf(start)]}, à vous !</h2>
+            <div className="card">
+              <strong>{entry.title}</strong>
+              <span>{entry.artist}</span>
+            </div>
+            <button className="main" onClick={() => setStep("sing")}>
+              Chanter
+            </button>
+            <button onClick={() => setStep("sync")}>Caler les paroles d'abord</button>
+          </section>
+        )
       ) : song === null ? (
         <section className="lyrics">
           <p className="error">Les paroles de « {entry.title} » ne se chargent pas.</p>
@@ -122,16 +223,26 @@ function Singing(props: Props & { start: Match; entry: Entry }) {
   );
 }
 
-type TaskProps = Props & { start: Match; song: Song; yt: ReturnType<typeof useYouTube> };
+type TaskProps = Props & {
+  start: Match;
+  song: Song;
+  yt: ReturnType<typeof useYouTube>;
+  noted: RefObject<number>;
+  again: RefObject<(seen: boolean) => Match>;
+  onSeen: () => void;
+  /** Un nouveau palier commence. */
+  onNext: () => void;
+};
 
 function Task({ start, ...props }: TaskProps) {
   const phase = phaseOf(start);
-  const { song, onPlay } = props;
+  const { song, noted, onPlay } = props;
   /** Note la coupure dans les progrès, si c'est le tour de « moi ». */
   const note = (gap: Gap, { marks, hint }: { marks: boolean[]; hint: boolean }) => {
     if (playerOf(start) !== start.me) return;
+    noted.current = Date.now();
     onPlay({
-      date: Date.now(),
+      date: noted.current,
       song: keyOf(song),
       video: song.videoId,
       right: marks.filter(Boolean).length,
@@ -148,13 +259,21 @@ function Task({ start, ...props }: TaskProps) {
 
 type CutProps = TaskProps & { note: (gap: Gap, result: { marks: boolean[]; hint: boolean }) => void };
 
-function Theme({ start, note, song, yt, rules, tv, onMatch, onSwap, onBack }: CutProps) {
+function Theme({ start, note, song, yt, rules, tv, again, onSeen, onMatch, onSwap, onBack }: CutProps) {
   const { pending, players } = start;
   const { points, theme } = start.boards[boardOf(start)][pending!.cell];
   const player = players[playerOf(start)];
-  const [gap] = useState(
-    () => (pending!.aim && reviewGap(song.lines, pending!.aim)) || themeGap(song.lines, points, song.asked, rules),
-  );
+  const [gap] = useState(() => {
+    const open = openLine(start, pending!.song, song.lines);
+    const old = pending!.aim && reviewGap(song.lines, pending!.aim);
+    return old && (old.line >= open || start.seen?.song !== pending!.song)
+      ? old
+      : themeGap(song.lines, points, song.asked, rules, open);
+  });
+  again.current = (seen) =>
+    gap && seen
+      ? markSeen({ ...start, pending: { ...pending!, aim: undefined } }, pending!.song, gap.line + gap.spans)
+      : { ...start, pending: { ...pending!, aim: gap ? aimAt(gap.line, gap.from, gap.words) : undefined } };
   useEffect(() => {
     // Revenir en arrière puis relancer la chanson ne change pas la coupure.
     if (gap) onMatch({ ...start, pending: { ...pending!, aim: aimAt(gap.line, gap.from, gap.words) } });
@@ -171,6 +290,7 @@ function Theme({ start, note, song, yt, rules, tv, onMatch, onSwap, onBack }: Cu
       hint={false}
       aloud
       tv={tv.on}
+      onStop={onSeen}
       onResult={(result) => {
         note(gap, result);
         onMatch(endTurn(start, result.won));
@@ -185,8 +305,13 @@ function Theme({ start, note, song, yt, rules, tv, onMatch, onSwap, onBack }: Cu
   );
 }
 
-function Same({ start, song, yt, onMatch, onSwap, onBack }: TaskProps) {
-  const [holes] = useState(() => sameHoles(song.lines));
+function Same({ start, song, yt, again, onSeen, onMatch, onSwap, onBack }: TaskProps) {
+  const { same } = start;
+  const first = same.scores.every((s) => s === null);
+  // Tout le monde a les mêmes mots cachés : ceux du premier à chanter.
+  const from = first ? openLine(start, same.song, song.lines) : (same.from ?? 0);
+  const [holes] = useState(() => sameHoles(song.lines, from, same.shifted));
+  again.current = (seen) => (first && seen ? { ...start, same: { ...same, shifted: !same.shifted } } : start);
   const player = playerOf(start);
   if (!holes.length) return <Unfit onSwap={() => onSwap(start.same.song)} />;
   const total = holes.reduce((sum, h) => sum + h.words.length, 0);
@@ -197,19 +322,24 @@ function Same({ start, song, yt, onMatch, onSwap, onBack }: TaskProps) {
       yt={yt}
       player={start.players[player]}
       goal={toBeat(start, player)}
+      onSeen={onSeen}
       onDone={(words) => {
-        onMatch(endSame({ ...start, same: { ...start.same, total } }, player, words));
+        onMatch(endSame({ ...start, same: { ...same, total, from } }, player, words));
         onBack();
       }}
     />
   );
 }
 
-function Final({ start, note, song, yt, rules, tv, onMatch, onSwap, onBack }: CutProps) {
+function Final({ start, note, song, yt, rules, tv, again, onSeen, onNext, onMatch, onSwap, onBack }: CutProps) {
   const [match, setMatch] = useState(() => {
-    const aims = start.final!.aims ?? finalAims(song.lines, rules);
-    return { ...start, final: { ...start.final!, aims } };
+    const { aims, level } = start.final!;
+    const open = openLine(start, start.final!.song!, song.lines);
+    const heard = !level && start.seen?.song === start.final!.song && aims?.[0] && aims[0].line < open;
+    return { ...start, final: { ...start.final!, aims: aims && !heard ? aims : finalAims(song.lines, rules, open) } };
   });
+  /** Le match au début du palier. */
+  const [before, setBefore] = useState(match);
   const change = (next: Match) => {
     setMatch(next as typeof match);
     onMatch(next);
@@ -218,11 +348,20 @@ function Final({ start, note, song, yt, rules, tv, onMatch, onSwap, onBack }: Cu
   /** Palier en train d'être chanté ; il reste affiché avec son résultat. */
   const [level, setLevel] = useState(match.final.level);
   const { aims, hint } = match.final;
+  const key = start.final!.song!;
   const gap = aims[level] && reviewGap(song.lines, aims[level]);
   if (!gap) return <Unfit onSwap={() => onSwap(start.final!.song!)} />;
   const { gain } = FINAL[level];
   const next = level + 1 < aims.length ? FINAL[level + 1] : undefined;
-  const before = level > 0 ? reviewGap(song.lines, aims[level - 1]) : null;
+  const last = level > 0 ? reviewGap(song.lines, aims[level - 1]) : null;
+  again.current = (seen) => {
+    if (!seen) return before;
+    const kept = aims.slice(0, level);
+    const fresh = [gap.line + gap.spans, (last?.line ?? openLine(start, key, song.lines) - 1) + 1]
+      .map((open) => finalAims(song.lines, rules, open, kept))
+      .find((list) => list.length > level);
+    return { ...before, final: { ...before.final, aims: fresh ?? aims } };
+  };
   const player = match.players[playerOf(match)];
   return (
     <Cut
@@ -231,13 +370,14 @@ function Final({ start, note, song, yt, rules, tv, onMatch, onSwap, onBack }: Cu
       yt={yt}
       gap={gap}
       // La musique reprend sur le passage qu'on vient de trouver.
-      from={before ? before.t - 2 : -song.offset}
+      from={last ? last.t - 2 : -song.offset}
       lead={rules.lead}
       points={euros(gain)}
       hint={!hint}
       hintLabel="Initiales (une seule fois)"
       aloud
       tv={tv.on}
+      onStop={onSeen}
       onResult={(result) => {
         note(gap, result);
         change(endLevel(match, result.won, result.hint));
@@ -259,7 +399,14 @@ function Final({ start, note, song, yt, rules, tv, onMatch, onSwap, onBack }: Cu
           >
             S'arrêter avec {euros(gain)}
           </button>
-          <button className="main" onClick={() => setLevel(level + 1)}>
+          <button
+            className="main"
+            onClick={() => {
+              setBefore(match);
+              onNext();
+              setLevel(level + 1);
+            }}
+          >
             Continuer
           </button>
         </>
