@@ -5,18 +5,21 @@ import type { Song } from "./songs";
 import { toWords, type Line } from "./text";
 import type { useYouTube } from "./youtube";
 
-/** Phrases affichées avant de tout cacher. */
-const SHOWN = 4;
 const isSung = (l: Line) => toWords(l.text).length > 0;
-export const canSingAll = (lines: Line[]) => lines.filter(isSung).length > SHOWN;
+export const canSingAll = (lines: Line[], shown: number) => lines.filter(isSung).length > shown;
 
-type Props = { song: Song; yt: ReturnType<typeof useYouTube>; onBack: () => void };
+type Props = {
+  song: Song;
+  /** Lignes affichées avant de tout cacher. */ shown: number;
+  yt: ReturnType<typeof useYouTube>;
+  onBack: () => void;
+};
 
 /** Toute la chanson de mémoire : chaque ligne cachée se révèle une fois chantée, on touche celles qu'on a ratées. */
-export function WholeSong({ song, yt, onBack }: Props) {
+export function WholeSong({ song, shown, yt, onBack }: Props) {
   const { lines, offset } = song;
   const rate = pace(lines);
-  const hidden = lines.flatMap((l, i) => (isSung(l) ? [i] : [])).slice(SHOWN);
+  const hidden = lines.flatMap((l, i) => (isSung(l) ? [i] : [])).slice(shown);
   const start = lines[hidden[0]].t;
   // Le débit est estimé : on laisse de la marge pour ne pas souffler la réponse.
   const end = (i: number) =>

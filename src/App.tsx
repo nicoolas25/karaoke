@@ -4,6 +4,8 @@ import { FindVideo } from "./FindVideo";
 import { Game } from "./Game";
 import { Catalogue } from "./Catalogue";
 import type { Wanted } from "./lyrics";
+import { loadRules, saveRules, type Rules } from "./rules";
+import { RulesPage } from "./RulesPage";
 import { Setup } from "./Setup";
 import { loadSongs, saveSongs, type Song } from "./songs";
 import { useNav } from "./nav";
@@ -13,6 +15,11 @@ import { useYouTube, videoId } from "./youtube";
 
 export function App() {
   const [songs, setSongs] = useState(loadSongs);
+  const [rules, setRules] = useState(loadRules);
+  const changeRules = (next: Rules) => {
+    setRules(next);
+    saveRules(next);
+  };
   const { page, go, replace, tweak, back, backWith } = useNav();
   // Chansons parmi lesquelles on tire au hasard.
   const [pool, setPool] = useState<Wanted[] | null>(null);
@@ -70,6 +77,7 @@ export function App() {
       {page.view === "home" && (
         <Home
           songs={songs}
+          onRules={() => go({ view: "rules" })}
           onList={() => go({ view: "list", filters: filters ?? FILTERS })}
           onOpen={open}
           onRemove={(s) => update(songs.filter((x) => x !== s))}
@@ -86,6 +94,9 @@ export function App() {
           }}
         />
       )}
+      {page.view === "rules" && (
+        <RulesPage rules={rules} onRules={changeRules} songs={songs} id={page.id} onBack={back} />
+      )}
       {page.view === "song" && (
         <SongScreen
           key={page.id}
@@ -94,6 +105,8 @@ export function App() {
           song={songs.find((s) => s.videoId === page.id)}
           step={page.step}
           settings={page.settings}
+          rules={rules}
+          onRules={() => go({ view: "rules", id: page.id })}
           onSettings={(settings) => tweak({ ...page, settings })}
           // Depuis le jeu, « Caler » prend sa place : on revient ensuite aux réglages.
           onStep={(step) => (page.step ? replace : go)({ ...page, step })}
@@ -110,11 +123,12 @@ export function App() {
 type HomeProps = {
   songs: Song[];
   onList: () => void;
+  onRules: () => void;
   onOpen: (id: string, song?: Wanted) => void;
   onRemove: (s: Song) => void;
 };
 
-function Home({ songs, onList, onOpen, onRemove }: HomeProps) {
+function Home({ songs, onList, onRules, onOpen, onRemove }: HomeProps) {
   const openSong = (s: Song) => onOpen(s.videoId, { title: s.title, artist: s.artist });
   return (
     <main className="home">
@@ -123,6 +137,7 @@ function Home({ songs, onList, onOpen, onRemove }: HomeProps) {
       <button className="main" onClick={onList}>
         Chansons de l'émission
       </button>
+      <button onClick={onRules}>Règles de coupure</button>
       <AddSong onAdd={onOpen} />
       {songs.length > 0 && (
         <>
@@ -182,6 +197,8 @@ type ScreenProps = {
   song?: Song;
   step?: Step;
   settings: Settings;
+  rules: Rules;
+  onRules: () => void;
   onSettings: (settings: Settings) => void;
   onStep: (step: Step) => void;
   onSave: (s: Song) => void;
@@ -196,6 +213,8 @@ function SongScreen({
   song,
   step,
   settings,
+  rules,
+  onRules,
   onSettings,
   onStep,
   onSave,
@@ -247,6 +266,8 @@ function SongScreen({
           yt={yt}
           step={step}
           settings={settings}
+          rules={rules}
+          onRules={onRules}
           onSettings={onSettings}
           onStep={onStep}
           onSave={onSave}

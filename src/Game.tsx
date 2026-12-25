@@ -4,7 +4,8 @@ import { canSingAll, WholeSong } from "./WholeSong";
 import { candidates, check, MOMENTS, pickGap, POINTS_PER_WORD, type Gap, type Moment, type Passage } from "./game";
 import { Lyrics } from "./Lyrics";
 import { toWords, type Line } from "./text";
-import { analyse } from "./structure";
+import { RULES, type Rules } from "./rules";
+import { Structure } from "./Structure";
 import type { Song } from "./songs";
 import type { Settings, Step } from "./url";
 import { wikiUrl } from "./wiki";
@@ -15,6 +16,8 @@ type Props = {
   yt: ReturnType<typeof useYouTube>;
   step?: Step;
   settings: Settings;
+  rules: Rules;
+  onRules: () => void;
   onSettings: (settings: Settings) => void;
   onStep: (step: Step) => void;
   onSave: (song: Song) => void;
@@ -22,13 +25,9 @@ type Props = {
 };
 type Phase = "choose" | "sing" | "guess" | "result";
 
-/** La pause YouTube n'est pas instantanée : on coupe un peu avant. */
-const LEAD = 0.25;
-const SHORT_INTRO = 30;
-
 const PASSAGES: Record<Passage, string> = { tous: "Tous", refrain: "Refrain", couplet: "Couplet", piege: "Piège" };
 
-export function Game({ song: saved, yt, step, settings, onSettings, onStep, onSave, onBack }: Props) {
+export function Game({ song: saved, yt, step, settings, rules, onRules, onSettings, onStep, onSave, onBack }: Props) {
   // Au choix : le texte de l'émission ou celui des paroles synchronisées.
   const song: Song = saved.plain
     ? { ...saved, lines: saved.lines.map(({ t, text, lrc }) => ({ t, text: lrc ?? text })) }
@@ -46,7 +45,7 @@ export function Game({ song: saved, yt, step, settings, onSettings, onStep, onSa
 
   const { lines, offset, asked } = song;
   const time = yt.time - offset;
-  const cut = gap ? gap.t - LEAD : Infinity;
+  const cut = gap ? gap.t - rules.lead : Infinity;
 
   useEffect(() => {
     if (phase === "guess" && yt.playing) yt.player.current?.pauseVideo();
@@ -64,11 +63,11 @@ export function Game({ song: saved, yt, step, settings, onSettings, onStep, onSa
   };
 
   const start = () => {
-    let next = pickGap(lines, size, moment, passage, { asked, played: played.current });
+    let next = pickGap(lines, size, moment, passage, { asked, rules, played: played.current });
     if (!next) {
       // Tout a été joué : on recommence.
       played.current.clear();
-      next = pickGap(lines, size, moment, passage, { asked });
+      next = pickGap(lines, size, moment, passage, { asked, rules });
     }
     if (!next) return;
     played.current.add(next.line + next.spans - 1);
@@ -77,7 +76,7 @@ export function Game({ song: saved, yt, step, settings, onSettings, onStep, onSa
     setAnswer("");
     setHint(false);
     setPhase("sing");
-    playFrom(short ? next.t - SHORT_INTRO : -offset);
+    playFrom(short ? next.t - rules.intro : -offset);
   };
 
   // L'étape vient de l'historique du navigateur : y entrer lance le jeu, en sortir revient aux réglages.
@@ -89,11 +88,12 @@ export function Game({ song: saved, yt, step, settings, onSettings, onStep, onSa
     }
   }, [step, yt.ready]);
 
-  if (step === "whole" && canSingAll(lines)) return <WholeSong song={song} yt={yt} onBack={onBack} />;
+  if (step === "whole" && canSingAll(lines, rules.shown))
+    return <WholeSong song={song} shown={rules.shown} yt={yt} onBack={onBack} />;
 
   if (phase === "choose" || !gap) {
-    const fresh = candidates(lines, size, moment, passage, { asked, played: played.current });
-    const places = fresh.length ? fresh : candidates(lines, size, moment, passage, { asked });
+    const fresh = candidates(lines, size, moment, passage, { asked, rules, played: played.current });
+    const places = fresh.length ? fresh : candidates(lines, size, moment, passage, { asked, rules });
     const possible = places.length > 0;
     return (
       <section className="choose">
@@ -123,7 +123,7 @@ export function Game({ song: saved, yt, step, settings, onSettings, onStep, onSa
             <button
               key={p}
               aria-pressed={p === passage}
-              disabled={p !== passage && !pickGap(lines, size, "Au hasard", p)}
+              disabled={p !== passage && !candidates(lines, size, "Au hasard", p, { asked, rules }).length}
               onClick={() => set({ passage: p })}
             >
               {PASSAGES[p]}
@@ -131,6 +131,7 @@ export function Game({ song: saved, yt, step, settings, onSettings, onStep, onSa
           ))}
         </fieldset>
         <Structure lines={lines} places={places} moment={moment} />
+        <button onClick={onRules}>Comment est-ce choisi ?</button>
         {saved.wiki && (
           <fieldset className="tabs">
             <legend>Quelles paroles ?</legend>
@@ -150,15 +151,19 @@ export function Game({ song: saved, yt, step, settings, onSettings, onStep, onSa
         )}
         <label className="check">
           <input type="checkbox" checked={short} onChange={(e) => set({ short: e.target.checked })} />
-          Démarrer {SHORT_INTRO} s avant la coupure
+          Démarrer {rules.intro} s avant la coupure
         </label>
         <button className="main" disabled={!yt.ready || !possible} onClick={() => onStep("play")}>
           Chanter
         </button>
         {!possible && (
-          <p className="error">Pas assez de paroles à cet endroit. Choisissez moins de mots ou un autre moment.</p>
+          <p className="error">
+            {candidates(lines, size, moment, passage, { asked, rules: RULES }).length
+              ? "Vos règles de coupure ne laissent aucun endroit possible. Assouplissez-les, ou remettez-les à zéro."
+              : "Pas assez de paroles à cet endroit. Choisissez moins de mots ou un autre moment."}
+          </p>
         )}
-        <button disabled={!yt.ready || !canSingAll(lines)} onClick={() => onStep("whole")}>
+        <button disabled={!yt.ready || !canSingAll(lines, rules.shown)} onClick={() => onStep("whole")}>
           Chanson entière de mémoire
         </button>
         <Lyrics song={saved} />
@@ -204,7 +209,7 @@ export function Game({ song: saved, yt, step, settings, onSettings, onStep, onSa
         {done ? (
           <>
             <h2 role="status">{won ? `Bravo, ${gain} points !` : "Ce n'étaient pas les bonnes paroles."}</h2>
-            {gap.asked && <p>Ce passage a déjà été demandé dans l'émission.</p>}
+            <p>Pourquoi ici ? {gap.why[0].toUpperCase() + gap.why.slice(1)}</p>
             {onRecord && <p>Sur le disque : {onRecord}</p>}
             {!won && typed.length > 0 && <p>Votre réponse : {answer}</p>}
             <div className="row">
@@ -267,51 +272,6 @@ export function Game({ song: saved, yt, step, settings, onSettings, onStep, onSa
     </section>
   );
 }
-
-/** La chanson d'un coup d'œil, du début à la fin : un trait par ligne, coloré selon le passage. */
-type Places = ReturnType<typeof candidates>;
-
-/** La chanson du début à la fin, une barre par ligne : les hautes peuvent tomber dans la partie manquante. */
-const Structure = ({ lines, places, moment }: { lines: Line[]; places: Places; moment: Moment }) => {
-  const kinds = analyse(lines);
-  const inGap = (i: number) => places.some((p) => p.line <= i && i <= p.last);
-  const count = places.length;
-  const known = places.filter((p) => p.known);
-  const wasAsked = (i: number) => known.some((p) => p.line <= i && i <= p.last);
-  const [from, to] = MOMENTS[moment];
-  const moved = count > 0 && !places.some(({ line }) => line >= from * lines.length && line <= to * lines.length);
-  return (
-    <figure>
-      <div className="structure" role="img" aria-label="La chanson, du début à la fin">
-        {kinds.map(
-          (kind, i) =>
-            kind && <i key={i} className={`${kind} ${inGap(i) ? "possible" : ""} ${wasAsked(i) ? "asked" : ""}`} />,
-        )}
-      </div>
-      <figcaption>
-        <strong>
-          {count > 1 && `Partie manquante : ${count} endroits possibles, en barres hautes`}
-          {count === 1 && "Partie manquante : un seul endroit possible, en barre haute"}
-        </strong>
-        {moved && <span>Rien de nouveau à deviner à ce moment-là : la coupure se fera au plus près.</span>}
-        <span className="legend">
-          <i className="couplet" /> Couplet
-          <i className="refrain" /> Refrain
-          {kinds.includes("piege") && (
-            <>
-              <i className="piege" /> Piège : refrain dont les mots changent
-            </>
-          )}
-          {known.length > 0 && (
-            <>
-              <i className="asked" /> Déjà demandé dans l'émission, une fois sur deux
-            </>
-          )}
-        </span>
-      </figcaption>
-    </figure>
-  );
-};
 
 const Confetti = () => (
   <div className="confetti" aria-hidden>

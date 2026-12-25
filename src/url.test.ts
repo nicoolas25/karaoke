@@ -6,6 +6,8 @@ const pages: Target[] = [
   { view: "list", filters: FILTERS },
   { view: "list", filters: { list: "same", period: 0, query: "été 80", decade: 1980, type: "rap" } },
   { view: "find", song },
+  { view: "rules", id: "abcdefghij-" },
+  { view: "rules", id: undefined },
   { view: "song", id: "abcdefghij-", wanted: song, origin: -1, step: undefined, settings: SETTINGS },
   {
     view: "song",

@@ -1,4 +1,5 @@
 import { pace, sungLength, syllables } from "./rhythm";
+import { RULES, type Rules } from "./rules";
 import { analyse, isFiller, type Kind } from "./structure";
 import { normalize, toWords, type Line } from "./text";
 
@@ -13,6 +14,8 @@ export type Gap = {
   t: number;
   /** Passage déjà demandé dans l'émission. */
   asked: boolean;
+  /** Pourquoi ici, en français. */
+  why: string;
 };
 
 export const POINTS_PER_WORD = 10;
@@ -44,25 +47,39 @@ type Options = {
   asked?: string[];
   /** Dernières lignes des passages déjà joués. */
   played?: Set<number>;
+  rules?: Rules;
 };
 
-/**
- * Passages que le tirage peut donner à deviner. Comme dans l'émission, ils finissent avec une ligne ;
- * ils n'ont jamais été chantés plus tôt. Les passages demandés dans l'émission sont favorisés.
- */
+export type Candidate = {
+  line: number;
+  last: number;
+  from: number;
+  words: string[];
+  /** Déjà demandé dans l'émission. */
+  known: boolean;
+  atEnd: boolean;
+  breathes: boolean;
+  /** Part des mots déjà chantés plus tôt. */
+  heard: number;
+  weight: number;
+};
+
+/** Passages que le tirage peut donner à deviner, avec leurs chances relatives. Les règles sont décrites dans rules.ts. */
 export function candidates(
   lines: Line[],
   size: number,
   moment: Moment,
   passage: Passage = "tous",
-  { asked = [], played = new Set() }: Options = {},
-) {
+  { asked = [], played = new Set(), rules = RULES }: Options = {},
+): Candidate[] {
   const kinds = analyse(lines);
   const rate = pace(lines);
   const words = lines.flatMap((l, line) =>
     toWords(l.text).map((text, from) => ({ text, key: normalize(text), line, from })),
   );
   const keys = words.map((w) => w.key);
+  const intro = new Set([...new Set(words.map((w) => w.line))].slice(0, rules.skipped));
+  const favoured = rules.askedShare > 0;
 
   // Où chaque paire de mots voisins est chantée pour la première fois.
   const first = new Map<string, number>();
@@ -70,49 +87,66 @@ export function candidates(
     const pair = `${key} ${keys[i + 1]}`;
     if (!first.has(pair)) first.set(pair, i);
   });
-  const isNew = (start: number) => {
-    if (size === 1) return keys.indexOf(keys[start]) === start;
+  /** Part des mots déjà chantés plus tôt. Un mot compte s'il l'a été à côté du même voisin. */
+  const heardShare = (start: number, count: number) => {
+    if (count === 1) return keys.indexOf(keys[start]) === start ? 0 : 1;
     const heard = Array.from(
-      { length: size - 1 },
+      { length: count - 1 },
       (_, k) => first.get(`${keys[start + k]} ${keys[start + k + 1]}`)! < start - 1,
     );
-    return keys.slice(start, start + size).filter((_, k) => heard[k] || heard[k - 1]).length < size / 2;
+    return keys.slice(start, start + count).filter((_, k) => heard[k] || heard[k - 1]).length / count;
   };
 
   const breath = (line: number) => (lines[line + 1]?.t ?? Infinity) - lines[line].t - sungLength(lines, line, rate);
   const breaths = lines.flatMap((l, i) => (l.text ? [breath(i)] : [])).sort((a, b) => a - b);
   const usual = breaths[breaths.length >> 1];
 
-  const all = words.flatMap((w, start) => {
-    const end = words[start + size - 1];
-    // Jamais la toute première ligne : il faut un peu d'élan.
-    if (!end || w.line === words[0].line || played.has(end.line) || !isNew(start)) return [];
+  const consider = (start: number, count: number): Candidate[] => {
+    const w = words[start];
+    const end = words[start + count - 1];
+    if (!end || intro.has(w.line) || (!rules.replay && played.has(end.line))) return [];
     if (passage !== "tous" && kinds[w.line] !== passage) return [];
-    const chosen = words.slice(start, start + size);
-    if (isFiller(chosen.map((c) => c.text))) return [];
-    const known = asked.includes(chosen.map((c) => c.key).join(" "));
-    if (!known && words[start + size]?.line === end.line) return [];
-    // Comme dans l'émission : plutôt sur une seule ligne, avant une respiration, ni au tout début ni vers la fin.
-    const place = (start + size) / words.length;
-    const weight =
-      (w.line === end.line ? 3 : 1) *
-      (breath(end.line) >= usual ? 3 : 1) *
-      (place < 0.08 ? 0.1 : place < 0.6 ? 1 : 0.3);
-    return [{ line: w.line, last: end.line, from: w.from, words: chosen.map((c) => c.text), known, weight }];
-  });
+    const heard = heardShare(start, count);
+    if (heard && rules.heard < 100 && heard >= rules.heard / 100) return [];
+    const chosen = words.slice(start, start + count);
+    if (!rules.fillers && isFiller(chosen.map((c) => c.text))) return [];
 
-  // À défaut de passage dans la partie demandée, on prend au plus près.
+    const known = asked.includes(chosen.map((c) => c.key).join(" "));
+    const atEnd = words[start + count]?.line !== end.line;
+    const free = known && favoured;
+    if (!free && (count !== size || (rules.lineEnd && !atEnd) || (rules.lineStart && w.from > 0))) return [];
+
+    const breathes = atEnd && breath(end.line) >= usual;
+    const place = ((start + count) / words.length) * 100;
+    const zone = place < rules.startZone ? rules.startWeight : place < rules.endZone ? 100 : rules.endWeight;
+    const weight = (w.line === end.line ? rules.oneLine : 1) * (breathes ? rules.breath : 1) * (zone / 100);
+    const text = chosen.map((c) => c.text);
+    return [{ line: w.line, last: end.line, from: w.from, words: text, known, atEnd, breathes, heard, weight }];
+  };
+  const sizes = [size];
+  for (let k = 1; favoured && k <= rules.askedMargin; k++) sizes.push(size + k, ...(size > k ? [size - k] : []));
+  const all = words.flatMap((_, start) => sizes.flatMap((count) => consider(start, count)));
+
+  // À défaut de passage dans la partie demandée, on peut prendre au plus près.
   const [from, to] = MOMENTS[moment];
-  const away = (c: (typeof all)[number]) => {
+  const away = (c: Candidate) => {
     const place = c.line / lines.length;
     return Math.max(from - place, place - to, 0);
   };
-  const nearest = Math.min(...all.map(away));
+  const nearest = rules.nearest ? Math.min(...all.map(away)) : 0;
   const near = all.filter((c) => away(c) <= (nearest && nearest + 0.05));
-  // Un tirage sur deux tombe sur un passage déjà demandé dans l'émission, quand il y en a.
+
+  // Les passages de l'émission se partagent la part des tirages qui leur revient.
   const known = near.filter((c) => c.known).length;
+  const share = rules.askedShare / 100;
   const others = near.reduce((sum, c) => sum + (c.known ? 0 : c.weight), 0);
-  return near.map((c) => (c.known ? { ...c, weight: others / known || 1 } : c));
+  return near
+    .map((c) => {
+      if (!known || !favoured) return c;
+      if (!c.known) return share === 1 ? { ...c, weight: 0 } : c;
+      return { ...c, weight: share < 1 && others ? (others * share) / (1 - share) / known : 1 };
+    })
+    .filter((c) => c.weight > 0);
 }
 
 /** Tire au sort les mots à deviner. */
@@ -124,7 +158,8 @@ export function pickGap(
   { random = Math.random, ...options }: Options & { random?: () => number } = {},
 ): Gap | null {
   const pool = candidates(lines, size, moment, passage, options);
-  let draw = random() * pool.reduce((sum, c) => sum + c.weight, 0);
+  const total = pool.reduce((sum, c) => sum + c.weight, 0);
+  let draw = random() * total;
   const pick = pool.find((c) => (draw -= c.weight) < 0) ?? pool.at(-1);
   if (!pick) return null;
   const { line, from, words, known } = pick;
@@ -136,7 +171,23 @@ export function pickGap(
     spans: pick.last - line + 1,
     t: lines[line].t + sungLength(lines, line, pace(lines)) * part,
     asked: known,
+    why: explain(pick, pick.weight / total),
   };
+}
+
+/** Pourquoi la coupure est tombée là. */
+function explain(c: Candidate, chance: number): string {
+  const reasons = [
+    c.known && "passage déjà demandé dans l'émission",
+    c.from === 0 && c.atEnd
+      ? c.line === c.last
+        ? "une ligne entière"
+        : "des lignes entières"
+      : [c.atEnd && "fin de ligne", c.line === c.last && "sur une seule ligne"].filter(Boolean).join(", "),
+    c.breathes && "avant une respiration",
+    c.heard ? `${Math.round(c.heard * 100)} % des mots déjà chantés` : "paroles jamais chantées avant",
+  ].filter(Boolean);
+  return `${reasons.join(", ")}. ${chance > 0.99 ? "C'était le seul endroit possible." : `Environ ${Math.max(1, Math.round(chance * 100))} % de chances.`}`;
 }
 
 export const check = (expected: string[], answer: string[]) =>

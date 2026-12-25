@@ -25,7 +25,12 @@ export type Filters = {
 };
 export type Settings = { size: number; moment: Moment; passage: Passage; short: boolean };
 export type Target =
-  { view: "home" } | { view: "list"; filters: Filters } | { view: "find"; song: Wanted; from?: SongPage } | SongPage;
+  | { view: "home" }
+  | { view: "list"; filters: Filters }
+  | { view: "find"; song: Wanted; from?: SongPage }
+  /** Règles de coupure, avec leur effet sur la chanson `id`. */
+  | { view: "rules"; id?: string }
+  | SongPage;
 export type SongPage = {
   view: "song";
   id: string;
@@ -66,6 +71,7 @@ export function toUrl(page: Target): string {
     put({ ecran: "video" });
     song(page.song);
   }
+  if (page.view === "rules") put({ ecran: "regles", chanson: page.id });
   if (page.view === "song") {
     const { size, moment, passage, short } = page.settings;
     put({ chanson: page.id });
@@ -89,11 +95,13 @@ export function fromUrl(search: string): Target {
     ? { title: get("titre"), artist: get("artiste"), duration: Number(get("duree")) || undefined }
     : undefined;
 
-  if (/^[\w-]{11}$/.test(get("chanson"))) {
+  const id = /^[\w-]{11}$/.test(get("chanson")) ? get("chanson") : undefined;
+  if (get("ecran") === "regles") return { view: "rules", id };
+  if (id) {
     const size = Number(get("mots"));
     return {
       view: "song",
-      id: get("chanson"),
+      id,
       wanted: song,
       origin: -1,
       step: keyOf(STEPS, get("ecran")),
