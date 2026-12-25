@@ -37,7 +37,7 @@ export function Karaoke({ lines, time, isHidden = () => false }: Props) {
   return (
     <div className="bars">
       <p className={lines[now]?.text ? "bar now" : "bar"}>{content(now)}</p>
-      <p className="bar">{content(now + 1)}</p>
+      <p className="bar next">{content(now + 1)}</p>
     </div>
   );
 }

@@ -101,6 +101,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 }
 /* Bloc en cours : une teinte à peine plus claire. */
 .now { background: linear-gradient(#ffffff1f, #ffffff1f), var(--bar); }
+/* La ligne à venir reste lisible, sans attirer l'œil. */
+.next { opacity: 0.45; }
 .sung { display: block; color: var(--sung); cursor: text; }
 .word { display: inline-block; min-width: 38px; height: 1.2em; margin: 2px 4px; border-bottom: 3px solid var(--sung); vertical-align: bottom; animation: appear 0.35s backwards; }
 @keyframes appear { from { transform: scaleX(0); opacity: 0; } }
