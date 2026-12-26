@@ -4,9 +4,10 @@ import { Cut } from "./Cut";
 import { canSingAll, WholeSong } from "./WholeSong";
 import { candidates, check, MOMENTS, pickGap, reviewGap, type Gap, type Moment, type Passage } from "./game";
 import type { Aim, Play } from "./history";
+import { canListen } from "./listen";
 import { Lyrics } from "./Lyrics";
 import { brief, describe, measure } from "./difficulty";
-import { FillOption, useFill } from "./FillOption";
+import { EarState, FillSwitch, useFill } from "./FillOption";
 import { BackIcon, MemoryIcon, NextIcon, OkIcon, RetryIcon, SettingsIcon, SingIcon, SyncIcon } from "./icons";
 import { RULES, type Rules } from "./rules";
 import { Synced } from "./Synced";
@@ -64,6 +65,7 @@ export function Game({
   const set = (change: Partial<Settings>) => onSettings({ ...settings, ...change });
   /** Pré-remplir la réponse avec ce qui est chanté. */
   const fill = useFill();
+  const status = useRef<HTMLDivElement>(null);
   const [options, setOptions] = useState(false);
   const [gap, setGap] = useState<Gap | null>(null);
   // Chaque tirage relance la chanson, même sur le même passage.
@@ -103,6 +105,7 @@ export function Game({
     const places = fresh.length ? fresh : candidates(lines, size, moment, passage, { asked, rules });
     const possible = places.length > 0;
     const stats = measure(lines);
+    const listening = fill.on && canListen();
     return (
       <section className="choose">
         <div className="card">
@@ -129,6 +132,22 @@ export function Game({
           <input type="range" min={1} max={15} value={size} onChange={(e) => set({ size: Number(e.target.value) })} />
           {size > 9 && <small>50 points au maximum, comme dans l'émission : un thème n'y dépasse pas 9 mots.</small>}
         </label>
+        <div
+          className="quick"
+          // L'état de l'écoute s'affiche dessous, parfois derrière « Chanter ».
+          onChange={() => setTimeout(() => status.current?.scrollIntoView({ block: "center", behavior: "smooth" }))}
+        >
+          <label className="check">
+            <input type="checkbox" checked={short} onChange={(e) => set({ short: e.target.checked })} />
+            Démarrer {rules.intro} s avant
+          </label>
+          <FillSwitch fill={fill} label="Remplir à la voix" />
+        </div>
+        {listening && fill.ear.state !== "ready" && (
+          <div className="add" ref={status}>
+            <EarState ear={fill.ear} />
+          </div>
+        )}
         <button className="main sing" disabled={!yt.ready || !possible} onClick={() => onStep("play")}>
           <SingIcon /> Chanter
         </button>
@@ -144,9 +163,7 @@ export function Game({
         </button>
         <details className="options" open={options} onToggle={(e) => setOptions(e.currentTarget.open)}>
           <summary>
-            Options : {moment.toLowerCase()}, {PASSAGE_TEXTS[passage]},{" "}
-            {short ? `${rules.intro} s avant la coupure` : "depuis le début"}
-            {fill.on && ", avec ma voix"}
+            Options : {moment.toLowerCase()}, {PASSAGE_TEXTS[passage]}
           </summary>
           <fieldset className="moments">
             <legend>À quel moment ?</legend>
@@ -171,11 +188,7 @@ export function Game({
           </fieldset>
           {stats && <p>{describe(stats)}</p>}
           <Structure lines={lines} places={places} moment={moment} />
-          <label className="check">
-            <input type="checkbox" checked={short} onChange={(e) => set({ short: e.target.checked })} />
-            Démarrer {rules.intro} s avant la coupure
-          </label>
-          <FillOption fill={fill} label="Remplir les mots avec ma voix" />
+          {listening && fill.ear.state === "ready" && <EarState ear={fill.ear} />}
           <button onClick={onRules}>
             <SettingsIcon /> Régler le choix des passages
           </button>

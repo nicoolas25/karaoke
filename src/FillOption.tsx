@@ -20,19 +20,24 @@ export type Fill = ReturnType<typeof useFill>;
 /** Garde l'écoute prête du tableau du match à la chanson, sans redessiner toute l'app à chaque mot entendu. */
 export const WithFill = ({ children }: { children: (fill: Fill) => ReactNode }) => children(useFill());
 
+export const FillSwitch = ({ fill, label }: { fill: Fill; label: string }) =>
+  canListen() && (
+    <label className="check">
+      <input type="checkbox" checked={fill.on} onChange={(e) => fill.change(e.target.checked)} />
+      {label}
+    </label>
+  );
+
 export const FillOption = ({ fill, label }: { fill: Fill; label: string }) =>
   canListen() && (
     <>
-      <label className="check">
-        <input type="checkbox" checked={fill.on} onChange={(e) => fill.change(e.target.checked)} />
-        {label}
-      </label>
+      <FillSwitch fill={fill} label={label} />
       {fill.on && <EarState ear={fill.ear} />}
     </>
   );
 
 /** Où en est la reconnaissance vocale, et de quoi la télécharger. */
-function EarState({ ear }: { ear: Ear }) {
+export function EarState({ ear }: { ear: Ear }) {
   if (ear.state === "off" && !ear.kept)
     return (
       <button type="button" onClick={ear.load}>
