@@ -22,6 +22,15 @@ test("écarte une fiche au minutage faux, même si sa durée est la bonne", () =
   expect(fits(tracks[1], tracks, 252)).toBe(true);
 });
 
+test("écarte une fiche tassée, même en plusieurs copies", () => {
+  const copies = [track(1, 252, 1), track(2, 252, 1), track(3, 252, 1)];
+  const tracks = [...copies, track(4, 253, 5), track(5, 251, 5, 12)];
+  expect([...doubtful(tracks)]).toEqual(copies);
+  // Une version plus rapide et plus courte est légitime.
+  const short = [track(1, 150, 3), track(2, 150, 3)];
+  expect(doubtful([...short, track(4, 253, 5), track(5, 251, 5)]).size).toBe(0);
+});
+
 test("ne doute pas sans preuve", () => {
   const live = track(1, 300, 6);
   // Deux fiches qui se contredisent : impossible de dire laquelle a tort.

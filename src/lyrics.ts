@@ -55,13 +55,29 @@ function agree(a: Map<string, number>, b: Map<string, number>) {
   return gaps.length < 5 ? undefined : gaps.filter((g) => g < 0.7).length >= gaps.length / 2;
 }
 
-/** Fiches au minutage douteux : aucune autre ne les confirme, alors que d'autres se confirment entre elles. */
+/** Les lignes de `a` sont-elles tassées par rapport à celles de `b` ? */
+function crushed(a: Map<string, number>, b: Map<string, number>) {
+  const common = [...a.keys()].filter((key) => b.has(key));
+  const total = (m: Map<string, number>) => common.reduce((sum, key) => sum + m.get(key)!, 0);
+  return total(a) < total(b) * 0.7;
+}
+
+/**
+ * Fiches au minutage douteux : d'autres se confirment entre elles et la contredisent, alors qu'aucune ne la confirme
+ * ou que ses lignes sont tassées pour une même durée (une fiche fausse peut exister en plusieurs copies).
+ */
 export function doubtful(tracks: Track[]): Set<Track> {
   const rhythms = tracks.map(rhythm);
   const confirmed = rhythms.map((a, i) => rhythms.some((b, k) => k !== i && agree(a, b)));
-  const isDoubtful = (i: number) =>
-    !confirmed[i] && rhythms.some((b, k) => confirmed[k] && agree(rhythms[i], b) === false);
-  return new Set(tracks.filter((_, i) => isDoubtful(i)));
+  const near = (a: Track, b: Track) => Math.abs((a.duration ?? Infinity) - (b.duration ?? 0)) <= MAX_GAP;
+  const isDoubtful = (track: Track, i: number) =>
+    rhythms.some(
+      (b, k) =>
+        confirmed[k] &&
+        agree(rhythms[i], b) === false &&
+        (!confirmed[i] || (near(track, tracks[k]) && crushed(rhythms[i], b))),
+    );
+  return new Set(tracks.filter(isDoubtful));
 }
 
 /** Écart accepté, en secondes, entre la vidéo et ses paroles. */

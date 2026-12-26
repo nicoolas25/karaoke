@@ -29,8 +29,8 @@ export async function withLines(song: Song): Promise<Song | null> {
 
 /** Remplace des paroles au minutage faux ; null s'il n'y a rien à corriger. Leur calage ne valait rien : il est oublié. */
 export async function mend(song: Song, duration = 0): Promise<Song | null> {
-  // Une vraie chanson ne s'arrête pas avant la moitié de sa vidéo : seul indice qui justifie de vérifier.
-  if (!duration || song.pasted || !song.lines.length || song.lines.at(-1)!.t > duration / 2) return null;
+  // Une vraie chanson dépasse la moitié de sa vidéo : seul indice qui justifie de vérifier.
+  if (!duration || song.pasted || !song.lines.length || song.lines.at(-1)!.t > duration * 0.6) return null;
   const { tracks } = await findKnown({ ...song, duration });
   const stamp = (t: number) => `[${Math.floor(t / 60)}:${(t % 60).toFixed(2)}]`;
   const syncedLyrics = song.lines.map((l) => stamp(l.t) + (l.lrc ?? l.text)).join("\n");
