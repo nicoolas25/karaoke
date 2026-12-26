@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Karaoke, Words } from "./Bars";
 import { pack, spell, spoken, sungAfter } from "./fill";
 import { check, type Gap } from "./game";
@@ -22,8 +22,8 @@ type Props = {
   /** Peut demander les initiales. */
   hint: boolean;
   hintLabel?: string;
-  /** On peut aussi répondre à voix haute : les autres joueurs jugent. */
-  aloud?: boolean;
+  /** Joueur du match qui chante : il peut aussi répondre à voix haute, et les autres jugent. */
+  singer?: string;
   tv: boolean;
   /** Pré-remplit la réponse avec ce qui est chanté. */
   ear?: Ear;
@@ -41,7 +41,7 @@ const WARMUP = 8;
 
 /** Une coupure : la chanson joue, s'arrête, et on donne les mots manquants. */
 export function Cut(props: Props) {
-  const { song, yt, gap, from, lead, points, hintLabel, aloud, tv, ear, onResult, title, why, children } = props;
+  const { song, yt, gap, from, lead, points, hintLabel, singer, tv, ear, onResult, title, why, children } = props;
   const [phase, setPhase] = useState<"sing" | "guess" | "judge" | "result">("sing");
   const [answer, setAnswer] = useState("");
   const [hint, setHint] = useState(false);
@@ -145,6 +145,15 @@ export function Cut(props: Props) {
     return () => clearTimeout(timer);
   }, [hearing, full]);
   const reading = stopAt !== null && !hearing && !ear?.over;
+  const input = useRef<HTMLInputElement>(null);
+  /** Toucher un mot le sélectionne dans la réponse, pour le corriger. */
+  const select = (e: MouseEvent, i: number) => {
+    const word = [...answer.matchAll(/\S+/g)][i];
+    if (!word || !input.current) return;
+    e.preventDefault();
+    input.current.focus();
+    input.current.setSelectionRange(word.index, word.index + word[0].length);
+  };
 
   const typed = toWords(answer);
   const marks = verdict === undefined ? check(gap.words, typed) : gap.words.map(() => verdict);
@@ -176,7 +185,11 @@ export function Cut(props: Props) {
             <label htmlFor="answer" className="bar sung" aria-label={`${gap.words.length} mots à trouver`}>
               {before && <span className="before">{before}</span>}
               {gap.words.map((w, i) => (
-                <span key={i} className={`word ${done ? (marks[i] ? "good" : "bad") : ""}`}>
+                <span
+                  key={i}
+                  onClick={(e) => select(e, i)}
+                  className={`word ${done ? (marks[i] ? "good" : "bad") : ""}`}
+                >
                   {done || phase === "judge" ? w : (typed[i] ?? (hint ? w.match(/[\p{L}\p{N}]/u)![0] : ""))}
                 </span>
               ))}
@@ -219,6 +232,7 @@ export function Cut(props: Props) {
             }}
           >
             <input
+              ref={input}
               id="answer"
               aria-label="Vos paroles"
               placeholder={hearing ? "Chantez, je vous écoute…" : "À vous…"}
@@ -239,11 +253,16 @@ export function Cut(props: Props) {
             <p className={typed.length > gap.words.length ? "error" : ""}>
               {typed.length} mots sur {gap.words.length}
             </p>
-            {hearing && <p className="recording">Je vous écoute</p>}
+            {hearing && (
+              <p className="recording">{singer ? `J'écoute ${singer}. Silence, les autres !` : "Je vous écoute"}</p>
+            )}
+            {ear && stopAt === null && <p role="status">Le micro n'a pas pu écouter. Écrivez les paroles.</p>}
             {reading && <p role="status">J'écris vos derniers mots…</p>}
             {ear?.over && auto && (
               <p role="status">
-                {answer ? "Voilà ce que j'ai entendu. Corrigez si besoin." : "Je n'ai rien entendu. Écrivez les paroles."}
+                {answer
+                  ? "Voilà ce que j'ai entendu. Touchez un mot pour le corriger."
+                  : "Je n'ai rien entendu. Écrivez les paroles."}
               </p>
             )}
             <div className="row">
@@ -262,12 +281,23 @@ export function Cut(props: Props) {
                   <SingIcon /> Rechanter
                 </button>
               )}
-              {aloud && (
-                <button type="button" onClick={() => setPhase("judge")}>
+              {singer && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopHearing();
+                    setAuto(false);
+                    setPhase("judge");
+                  }}
+                >
                   <SingIcon /> Répondu à voix haute
                 </button>
               )}
-              <button className="main">
+              <button
+                className="main"
+                // En match, une réponse à moitié entendue coûterait les points.
+                disabled={!!singer && auto && (hearing || reading)}
+              >
                 <LockIcon /> Je bloque les paroles
               </button>
             </div>
