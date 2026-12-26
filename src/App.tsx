@@ -19,7 +19,7 @@ import {
   type Play,
 } from "./history";
 import type { Wanted } from "./lyrics";
-import { fromSite, withLines } from "./restore";
+import { fromSite, mend, withLines } from "./restore";
 import { plan, type Item } from "./review";
 import { ReviewPage } from "./ReviewPage";
 import { StatsPage } from "./StatsPage";
@@ -446,6 +446,25 @@ function SongScreen({
     };
   }, [loading]);
 
+  // Minutage faux, venu du site de paroles : on prend une autre version, sauf en pleine partie.
+  const [mended, setMended] = useState(false);
+  const duration = entry?.duration ?? yt.info.duration;
+  const checkable = !!song?.lines.length && !!duration && step !== "play" && step !== "whole";
+  useEffect(() => {
+    if (!checkable) return;
+    let alive = true;
+    mend(song!, duration)
+      .then((s) => {
+        if (!alive || !s) return;
+        onSave(s);
+        setMended(true);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [checkable, duration]);
+
   // Après chaque calage, on cherche le texte de l'émission. En cas de panne, on réessaiera à la prochaine ouverture.
   const pending =
     song && song.lines.length > 0 && (!song.asked || song.lines.some((l) => l.lrc && !l.versions)) ? song : null;
@@ -483,6 +502,11 @@ function SongScreen({
       </nav>
       <div className="player" ref={yt.host} />
       {yt.error && <p className="error">{yt.error}</p>}
+      {mended && (
+        <p role="status">
+          Le minutage des paroles était faux : elles viennent d'être remplacées par une autre version.
+        </p>
+      )}
       {loading ? (
         <p role="status">Chargement des paroles…</p>
       ) : song && !editing && song.lines.length ? (
@@ -505,6 +529,7 @@ function SongScreen({
         />
       ) : (
         <Setup
+          key={song?.track}
           id={id}
           wanted={wanted}
           song={song}

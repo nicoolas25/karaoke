@@ -1,6 +1,6 @@
 import { loadEntries, type Entry } from "./entries";
 import { parseLrc } from "./game";
-import { byDuration, findKnown, type Track, type Wanted } from "./lyrics";
+import { byDuration, doubtful, findKnown, fits, type Track, type Wanted } from "./lyrics";
 import { printOf, samePrint, type Print, type Song } from "./songs";
 import type { Line } from "./text";
 import { withShowLyrics } from "./wiki";
@@ -27,15 +27,31 @@ export async function withLines(song: Song): Promise<Song | null> {
   return withShowLyrics(full).catch(() => full);
 }
 
+/** Remplace des paroles au minutage faux ; null s'il n'y a rien à corriger. Leur calage ne valait rien : il est oublié. */
+export async function mend(song: Song, duration = 0): Promise<Song | null> {
+  // Une vraie chanson ne s'arrête pas avant la moitié de sa vidéo : seul indice qui justifie de vérifier.
+  if (!duration || song.pasted || !song.lines.length || song.lines.at(-1)!.t > duration / 2) return null;
+  const { tracks } = await findKnown({ ...song, duration });
+  const stamp = (t: number) => `[${Math.floor(t / 60)}:${(t % 60).toFixed(2)}]`;
+  const syncedLyrics = song.lines.map((l) => stamp(l.t) + (l.lrc ?? l.text)).join("\n");
+  const own: Track = { id: 0, trackName: "", artistName: "", duration, syncedLyrics };
+  if (!doubtful([own, ...tracks.filter((t) => t.id !== song.track)]).has(own)) return null;
+  const [track] = byDuration(tracks, duration);
+  if (!fits(track, tracks, duration)) return null;
+  const { videoId, title, artist, best } = song;
+  const next: Song = { videoId, title, artist, best, offset: 0, lines: parseLrc(track.syncedLyrics!), track: track.id };
+  return withShowLyrics(next).catch(() => next);
+}
+
 /** Chanson de la liste prête à chanter sans calage à la main ; null si ses paroles ne vont pas avec la vidéo. */
 export async function prepare(entry: Entry, owned?: Song): Promise<Song | null> {
-  if (owned?.lines.length) return owned;
+  if (owned?.lines.length) return (await mend(owned, entry.duration).catch(() => null)) ?? owned;
   const known = owned ? await withLines(owned) : await fromSite(entry.video!, entry);
   if (known) return known;
   const { title, artist, video, duration = 0 } = entry;
   const { tracks } = await findKnown(entry);
   const [track] = byDuration(tracks, duration);
-  if (!track?.duration || Math.abs(track.duration - duration) > 4) return null;
+  if (!fits(track, tracks, duration)) return null;
   const song = {
     videoId: video!,
     title,

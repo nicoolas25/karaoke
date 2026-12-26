@@ -33,20 +33,59 @@ async function search(params: Record<string, string>): Promise<Track[]> {
   return tracks.filter((t) => t.syncedLyrics);
 }
 
-/** La version de durée la plus proche de la vidéo en premier : c'est la mieux calée. */
+/** Temps entre deux lignes qui se suivent, d'après leur texte. */
+function rhythm(track: Track) {
+  const lines = track
+    .syncedLyrics!.split("\n")
+    .flatMap((row) => {
+      const text = normalize(row.replace(/\[[^\]]*\]|<[^>]*>/g, ""));
+      return [...row.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)].map((m) => ({
+        t: Number(m[1]) * 60 + Number(m[2]),
+        text,
+      }));
+    })
+    .filter((l) => l.text)
+    .sort((a, b) => a.t - b.t);
+  return new Map(lines.slice(1).map((l, i) => [`${lines[i].text}|${l.text}`, l.t - lines[i].t]));
+}
+
+/** Deux fiches chantent-elles au même rythme ? undefined si leurs textes sont trop différents pour le dire. */
+function agree(a: Map<string, number>, b: Map<string, number>) {
+  const gaps = [...a].flatMap(([key, gap]) => (b.has(key) ? [Math.abs(gap - b.get(key)!)] : []));
+  return gaps.length < 5 ? undefined : gaps.filter((g) => g < 0.7).length >= gaps.length / 2;
+}
+
+/** Fiches au minutage douteux : aucune autre ne les confirme, alors que d'autres se confirment entre elles. */
+export function doubtful(tracks: Track[]): Set<Track> {
+  const rhythms = tracks.map(rhythm);
+  const confirmed = rhythms.map((a, i) => rhythms.some((b, k) => k !== i && agree(a, b)));
+  const isDoubtful = (i: number) =>
+    !confirmed[i] && rhythms.some((b, k) => confirmed[k] && agree(rhythms[i], b) === false);
+  return new Set(tracks.filter((_, i) => isDoubtful(i)));
+}
+
+/** Écart accepté, en secondes, entre la vidéo et ses paroles. */
+export const MAX_GAP = 4;
+
+/** La version de durée la plus proche de la vidéo en premier : c'est la mieux calée, sauf si son minutage est douteux. */
 export const byDuration = (tracks: Track[], duration: number) => {
-  const gap = (t: Track) => (duration ? Math.abs((t.duration ?? Infinity) - duration) : 0);
+  const bad = doubtful(tracks);
+  const gap = (t: Track) =>
+    (duration ? Math.abs((t.duration ?? Infinity) - duration) : 0) + (bad.has(t) ? MAX_GAP + 1 : 0);
   return tracks.toSorted((a, b) => gap(a) - gap(b) || 0);
 };
+
+/** Paroles qu'on peut croire calées sur la vidéo sans les vérifier. */
+export const fits = (track: Track | undefined, tracks: Track[], duration: number, max = MAX_GAP) =>
+  !!track?.duration && !!duration && Math.abs(track.duration - duration) <= max && !doubtful(tracks).has(track);
 
 /** Paroles d'une chanson dont on connaît le titre et l'interprète. */
 export async function findKnown({ title, artist, duration }: Wanted) {
   const plain = title.replace(/\([^)]*\)/g, " ").trim() || title;
   const lead = artist.split(/ feat\.? | & | et |, /i)[0];
-  const fits = (t: Track) => !duration || Math.abs((t.duration ?? Infinity) - duration) <= 1;
   for (const query of [`${lead} ${plain}`, plain]) {
     const tracks = await searchLyrics(query);
-    if (tracks.some(fits)) return { query, tracks };
+    if (tracks.length && (!duration || tracks.some((t) => fits(t, tracks, duration, 1)))) return { query, tracks };
     // LRCLIB ne donne que 20 réponses : la version de même durée que la vidéo est parfois dans une autre recherche.
     const others = await search({ track_name: plain, artist_name: lead }).catch(() => []);
     const all = [...new Map([...tracks, ...others].map((t) => [t.id, t])).values()];

@@ -1,7 +1,7 @@
 // Complète data/ecarts.json : « titre|artiste » → [vidéo, écart en secondes entre sa durée et celle des paroles que l'application choisira].
 // Un écart nul ou presque annonce un calage probablement bon. Usage : node scripts/durees.mjs [nombre de chansons à traiter]
 import { readFile, writeFile } from "node:fs/promises";
-import { byDuration, findKnown } from "../src/lyrics.ts";
+import { byDuration, doubtful, findKnown } from "../src/lyrics.ts";
 
 const FILE = "data/ecarts.json";
 const LIMIT = Number(process.argv[2] ?? 600);
@@ -38,7 +38,10 @@ const work = async () => {
     const track = byDuration(found.tracks, song.duration)[0];
     gaps[keyOf(song)] = [
       song.video,
-      track?.duration ? Math.round(Math.abs(track.duration - song.duration) * 10) / 10 : null,
+      // Minutage douteux : même durée ou pas, le calage n'est pas probable.
+      track?.duration && !doubtful(found.tracks).has(track)
+        ? Math.round(Math.abs(track.duration - song.duration) * 10) / 10
+        : null,
     ];
     if (++done % 100 === 0) await save();
   }

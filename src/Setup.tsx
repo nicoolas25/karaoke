@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { parseLrc } from "./game";
 import { OkIcon, SearchIcon } from "./icons";
-import { byDuration, cleanTitle, findKnown, findLyrics, searchLyrics, type Track, type Wanted } from "./lyrics";
+import { byDuration, cleanTitle, findKnown, findLyrics, fits, searchLyrics, type Track, type Wanted } from "./lyrics";
 import { Offset } from "./Offset";
 import type { Song } from "./songs";
 import type { useYouTube } from "./youtube";
@@ -13,6 +13,8 @@ export function Setup({ id, wanted, song, yt, onSave }: Props) {
   const [query, setQuery] = useState(song ? `${song.artist} ${song.title}` : "");
   const [found, setFound] = useState<Track[]>([]);
   const [picked, setPicked] = useState<number | null>(null);
+  /** On garde les paroles de la chanson tant qu'une autre version n'est pas choisie. */
+  const [keep, setKeep] = useState(!!song?.lines.length);
   const [pasted, setPasted] = useState("");
   const [status, setStatus] = useState(song ? "" : "Recherche des paroles…");
   const [offset, setOffset] = useState(song?.offset ?? 0);
@@ -22,27 +24,27 @@ export function Setup({ id, wanted, song, yt, onSave }: Props) {
   const show = (tracks: Track[]) => {
     setFound(tracks);
     setPicked(null);
-    setStatus(tracks.length ? "" : "Pas de paroles synchronisées. Précisez l'artiste et le titre.");
+    setStatus(tracks.length || keep ? "" : "Pas de paroles synchronisées. Précisez l'artiste et le titre.");
   };
   const fail = () => setStatus("Le site de paroles ne répond pas. Réessayez dans un instant.");
 
   useEffect(() => {
-    if (song?.lines.length || !(song || wanted || title)) return;
+    if (!(song || wanted || title)) return;
     let alive = true;
-    (song || wanted ? findKnown((song ?? wanted)!) : findLyrics(title, author))
+    (song || wanted ? findKnown({ ...(song ?? wanted)!, duration: duration || undefined }) : findLyrics(title, author))
       .then((r) => {
         if (!alive) return;
         setQuery(r.query);
         show(r.tracks);
       })
-      .catch(() => alive && fail());
+      .catch(() => alive && !keep && fail());
     return () => {
       alive = false;
     };
   }, [title]);
 
-  const tracks = byDuration(found, duration);
-  const track = tracks.find((t) => t.id === picked) ?? tracks[0];
+  const tracks = useMemo(() => byDuration(found, duration), [found, duration]);
+  const track = tracks.find((t) => t.id === picked) ?? (keep ? undefined : tracks[0]);
   const pastedLines = parseLrc(pasted);
   const lines = pastedLines.length ? pastedLines : track ? parseLrc(track.syncedLyrics!) : (song?.lines ?? []);
   const sung = lines.filter((l) => l.text);
@@ -61,7 +63,7 @@ export function Setup({ id, wanted, song, yt, onSave }: Props) {
     });
 
   // Paroles et vidéo de même durée : déjà calées, on passe directement au jeu.
-  const aligned = !song && wanted && duration && track?.duration && Math.abs(track.duration - duration) <= 4;
+  const aligned = useMemo(() => !song && !!wanted && fits(track, tracks, duration), [track, tracks]);
   useEffect(() => {
     if (aligned) save();
   }, [aligned]);
@@ -80,6 +82,7 @@ export function Setup({ id, wanted, song, yt, onSave }: Props) {
         onSubmit={(e) => {
           e.preventDefault();
           setStatus("Recherche des paroles…");
+          setKeep(false);
           searchLyrics(query).then(show).catch(fail);
         }}
       >
@@ -96,8 +99,16 @@ export function Setup({ id, wanted, song, yt, onSave }: Props) {
       {status && <p role="status">{status}</p>}
       {!title && !song && !wanted && yt.ready && !found.length && <p>Titre introuvable : saisissez-le ci-dessus.</p>}
 
-      {tracks.length > 1 && !pastedLines.length && (
-        <select aria-label="Version des paroles" value={track?.id} onChange={(e) => setPicked(Number(e.target.value))}>
+      {tracks.length > (song?.lines.length ? 0 : 1) && !pastedLines.length && (
+        <select
+          aria-label="Version des paroles"
+          value={track?.id ?? ""}
+          onChange={(e) => {
+            setPicked(Number(e.target.value) || null);
+            setKeep(!e.target.value);
+          }}
+        >
+          {!!song?.lines.length && <option value="">Paroles actuelles</option>}
           {tracks.map((t) => (
             <option key={t.id} value={t.id}>
               {t.artistName} – {t.trackName} ({clock(t.duration ?? 0)})
