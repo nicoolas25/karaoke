@@ -1,5 +1,6 @@
 import type { InferenceSession, Tensor } from "onnxruntime-web/wasm";
 import { BANDS, framer } from "./fbank";
+import type { Piece } from "./fill";
 
 type Ort = typeof import("onnxruntime-web/wasm");
 export type Files = { encoder: Uint8Array; decoder: Uint8Array; joiner: Uint8Array; tokens: string };
@@ -42,6 +43,8 @@ export async function createEar(ort: Ort, files: Files) {
   let guess = await predict(context);
   let toFrames = framer();
   let frames: Float32Array[] = [];
+  /** Images déjà traitées. */
+  let done = 0;
 
   return {
     async reset() {
@@ -50,11 +53,12 @@ export async function createEar(ort: Ort, files: Files) {
       guess = await predict(context);
       toFrames = framer();
       frames = [];
+      done = 0;
     },
-    /** Écoute un morceau de son et rend le texte nouvellement entendu. */
-    async hear(sound: Float32Array): Promise<string> {
+    /** Écoute un morceau de son et rend le texte nouvellement entendu, avec ses instants. */
+    async hear(sound: Float32Array): Promise<Piece[]> {
       frames.push(...toFrames(sound));
-      let text = "";
+      const pieces: Piece[] = [];
       while (frames.length >= WINDOW) {
         const x = new Float32Array(WINDOW * BANDS);
         for (let i = 0; i < WINDOW; i++) x.set(frames[i], i * BANDS);
@@ -68,12 +72,13 @@ export async function createEar(ort: Ort, files: Files) {
           const logit = (await joiner.run({ encoder_out, decoder_out: guess })).logit.data as Float32Array;
           const best = logit.indexOf(logit.reduce((a, b) => Math.max(a, b)));
           if (!best || names[best].startsWith("<")) continue;
-          text += names[best].replace("▁", " ");
+          pieces.push({ text: names[best].replace("▁", " "), t: (done + (t * STEP) / count) / 100 });
           context = [context[1], best];
           guess = await predict(context);
         }
+        done += STEP;
       }
-      return text;
+      return pieces;
     },
   };
 }

@@ -16,7 +16,12 @@ export type Take = {
 };
 type State = "off" | "asking" | "waiting" | "on" | "refused" | "decoding" | "silent" | "ready";
 
-const free = (stream: MediaStream) => stream.getTracks().forEach((t) => t.stop());
+/** Micro sans les filtres d'appel téléphonique : ils abîment le chant, et peuvent baisser la musique. */
+export const openMic = () =>
+  navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+  });
+export const free = (stream: MediaStream) => stream.getTracks().forEach((t) => t.stop());
 
 /** Enregistre le micro, demandé avant la chanson et mis en route quand la vidéo s'arrête. */
 export function useRecorder() {
@@ -51,9 +56,7 @@ export function useRecorder() {
     const turn = ++asked.current;
     const current = () => alive.current && turn === asked.current;
     try {
-      // Les filtres d'appel téléphonique abîment le chant, et peuvent baisser la musique.
-      const audio = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
-      const stream = await navigator.mediaDevices.getUserMedia({ audio });
+      const stream = await openMic();
       if (!current()) {
         free(stream);
         return false;

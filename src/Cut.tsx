@@ -1,7 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Karaoke, Words } from "./Bars";
+import { pack, spell, spoken, sungAfter } from "./fill";
 import { check, type Gap } from "./game";
 import { CloseIcon, HintIcon, LockIcon, OkIcon, PlayIcon, SingIcon } from "./icons";
+import type { Ear } from "./listen";
+import { free, openMic } from "./recorder";
+import { pace, syllables } from "./rhythm";
 import type { Song } from "./songs";
 import { toWords } from "./text";
 import type { useYouTube } from "./youtube";
@@ -21,6 +25,8 @@ type Props = {
   /** On peut aussi répondre à voix haute : les autres joueurs jugent. */
   aloud?: boolean;
   tv: boolean;
+  /** Pré-remplit la réponse avec ce qui est chanté. */
+  ear?: Ear;
   onResult: (answer: Answer) => void;
   title: (answer: Answer) => string;
   why?: string;
@@ -30,9 +36,12 @@ type Props = {
   children: ReactNode;
 };
 
+/** L'écoute commence un peu avant la coupure : les paroles connues servent de repère. */
+const WARMUP = 8;
+
 /** Une coupure : la chanson joue, s'arrête, et on donne les mots manquants. */
 export function Cut(props: Props) {
-  const { song, yt, gap, from, lead, points, hintLabel, aloud, tv, onResult, title, why, children } = props;
+  const { song, yt, gap, from, lead, points, hintLabel, aloud, tv, ear, onResult, title, why, children } = props;
   const [phase, setPhase] = useState<"sing" | "guess" | "judge" | "result">("sing");
   const [answer, setAnswer] = useState("");
   const [hint, setHint] = useState(false);
@@ -50,16 +59,67 @@ export function Cut(props: Props) {
     yt.player.current?.seekTo(Math.max(0, songTime + offset), true);
     yt.player.current?.playVideo();
   };
+  const mic = useRef<MediaStream | null>(null);
+  /** Instant de l'arrêt de la musique dans le son écouté ; rien tant qu'on n'écoute pas la réponse. */
+  const [stopAt, setStopAt] = useState<number | null>(null);
+  const [hearing, setHearing] = useState(false);
+  /** La réponse suit encore ce qui est entendu : personne ne l'a corrigée. */
+  const [auto, setAuto] = useState(false);
+  const alive = useRef(true);
+  /** Ouvre le micro ; sans lui, on répond au clavier. */
+  const open = async () => {
+    const stream = await openMic().catch(() => null);
+    if (stream && !alive.current) free(stream);
+    else mic.current = stream;
+    return alive.current;
+  };
+  const closeMic = () => {
+    if (mic.current) free(mic.current);
+    mic.current = null;
+  };
   useEffect(() => {
-    playFrom(from);
-    return () => yt.player.current?.pauseVideo();
+    alive.current = true;
+    if (ear) void open().then((here) => here && playFrom(from));
+    else playFrom(from);
+    return () => {
+      alive.current = false;
+      yt.player.current?.pauseVideo();
+      ear?.close();
+      closeMic();
+    };
   }, []);
+
+  const warm = useRef(false);
+  const listenFrom = (stop: number) => {
+    setStopAt(stop);
+    setAuto(true);
+    setHearing(true);
+  };
+  const stopHearing = () => {
+    if (!hearing) return;
+    ear?.stop();
+    closeMic();
+    setHearing(false);
+  };
+  const singAgain = async () => {
+    if (!(await open()) || !mic.current || !ear) return;
+    setAnswer("");
+    void ear.start(mic.current);
+    listenFrom(0);
+  };
   useEffect(() => {
     if (phase === "guess" && yt.playing) yt.player.current?.pauseVideo();
     if (phase !== "sing" || !yt.playing) return;
-    if (time < cut) armed.current = true;
-    else if (armed.current) {
+    if (time < cut) {
+      armed.current = true;
+      if (time > cut - WARMUP && !warm.current && mic.current && ear?.state === "ready") {
+        warm.current = true;
+        void ear.start(mic.current);
+      }
+    } else if (armed.current) {
       yt.player.current?.pauseVideo();
+      if (warm.current && ear) listenFrom(ear.seconds.current);
+      else closeMic();
       setPhase("guess");
       props.onStop?.();
     }
@@ -67,6 +127,25 @@ export function Cut(props: Props) {
 
   // Début, déjà chanté, de la ligne coupée.
   const before = toWords(lines[gap.line].text).slice(0, gap.from).join(" ");
+  // Seul le nombre de mots attendu compte ici, et leur orthographe quand ils se prononcent pareil.
+  const sung = useMemo(() => {
+    if (stopAt === null || !ear) return [];
+    const known = [...lines.slice(Math.max(0, gap.line - 3), gap.line).map((l) => l.text), before].flatMap(toWords);
+    return spell(pack(sungAfter(known, spoken(ear.pieces), stopAt), gap.words), gap.words);
+  }, [ear?.pieces, stopAt]);
+  useEffect(() => {
+    if (auto) setAnswer(sung.join(" "));
+  }, [sung, auto]);
+  const full = sung.length === gap.words.length;
+  useEffect(() => {
+    if (!hearing) return;
+    // Tous les mots y sont : le dernier a encore le temps de se finir. Sinon, on attend un peu plus que la durée chantée.
+    const wait = full ? 1.5 : syllables(gap.words.join(" ")) * pace(lines) * 1.5 + 5;
+    const timer = setTimeout(stopHearing, wait * 1000);
+    return () => clearTimeout(timer);
+  }, [hearing, full]);
+  const reading = stopAt !== null && !hearing && !ear?.over;
+
   const typed = toWords(answer);
   const marks = verdict === undefined ? check(gap.words, typed) : gap.words.map(() => verdict);
   const result = { marks, won: marks.every(Boolean), hint };
@@ -133,6 +212,8 @@ export function Cut(props: Props) {
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              stopHearing();
+              setAuto(false);
               setPhase("result");
               onResult(result);
             }}
@@ -140,24 +221,45 @@ export function Cut(props: Props) {
             <input
               id="answer"
               aria-label="Vos paroles"
-              placeholder="À vous…"
+              placeholder={hearing ? "Chantez, je vous écoute…" : "À vous…"}
               // En plein écran sur un téléphone, le clavier cacherait les paroles : il ne s'ouvre qu'au toucher.
-              autoFocus={!tv || matchMedia("(pointer: fine)").matches}
+              autoFocus={!hearing && (!tv || matchMedia("(pointer: fine)").matches)}
               // Clavier ouvert : garder les bandeaux et la saisie à l'écran.
               onFocus={() => setTimeout(() => bars.current?.scrollIntoView({ behavior: "smooth" }), 300)}
               autoComplete="off"
               autoCorrect="off"
               spellCheck={false}
               value={answer}
-              onChange={(e) => setAnswer(e.target.value)}
+              onChange={(e) => {
+                stopHearing();
+                setAuto(false);
+                setAnswer(e.target.value);
+              }}
             />
             <p className={typed.length > gap.words.length ? "error" : ""}>
               {typed.length} mots sur {gap.words.length}
             </p>
+            {hearing && <p className="recording">Je vous écoute</p>}
+            {reading && <p role="status">J'écris vos derniers mots…</p>}
+            {ear?.over && auto && (
+              <p role="status">
+                {answer ? "Voilà ce que j'ai entendu. Corrigez si besoin." : "Je n'ai rien entendu. Écrivez les paroles."}
+              </p>
+            )}
             <div className="row">
               {props.hint && (
                 <button type="button" disabled={hint} onClick={() => setHint(true)}>
                   <HintIcon /> {hintLabel ?? "Initiales (points ÷ 2)"}
+                </button>
+              )}
+              {hearing && (
+                <button type="button" onClick={stopHearing}>
+                  <OkIcon /> J'ai fini de chanter
+                </button>
+              )}
+              {stopAt !== null && !hearing && !reading && ear?.state === "ready" && (
+                <button type="button" onClick={singAgain}>
+                  <SingIcon /> Rechanter
                 </button>
               )}
               {aloud && (
