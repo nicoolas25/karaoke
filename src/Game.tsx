@@ -6,7 +6,8 @@ import { candidates, check, MOMENTS, pickGap, reviewGap, type Gap, type Moment, 
 import type { Aim, Play } from "./history";
 import { Lyrics } from "./Lyrics";
 import { brief, describe, measure } from "./difficulty";
-import { BackIcon, MemoryIcon, NextIcon, OkIcon, RetryIcon, SettingsIcon, SingIcon, SyncIcon } from "./icons";
+import { BackIcon, DownloadIcon, MemoryIcon, NextIcon, OkIcon, RetryIcon, SettingsIcon, SingIcon, SyncIcon } from "./icons";
+import { canListen, saveWantsListen, useListen, wantsListen, type Ear } from "./listen";
 import { RULES, type Rules } from "./rules";
 import { Synced } from "./Synced";
 import { Structure } from "./Structure";
@@ -61,6 +62,13 @@ export function Game({
 }: Props) {
   const { size, moment, short } = settings;
   const set = (change: Partial<Settings>) => onSettings({ ...settings, ...change });
+  const ear = useListen();
+  /** Pré-remplir la réponse avec ce qui est chanté. */
+  const [fill, setFill] = useState(() => wantsListen("remplir"));
+  // Déjà sur l'appareil : se prépare tout seul. Sinon, le téléchargement se demande.
+  useEffect(() => {
+    if (fill && ear.kept) ear.load();
+  }, [fill, ear.kept]);
   const [options, setOptions] = useState(false);
   const [gap, setGap] = useState<Gap | null>(null);
   // Chaque tirage relance la chanson, même sur le même passage.
@@ -93,7 +101,7 @@ export function Game({
   }, [step, yt.ready]);
 
   if (step === "whole" && canSingAll(lines, rules.shown))
-    return <WholeSong song={song} shown={rules.shown} yt={yt} onPlay={onPlay} onBack={onBack} />;
+    return <WholeSong song={song} shown={rules.shown} yt={yt} ear={ear} onPlay={onPlay} onBack={onBack} />;
 
   if (step !== "play" || !gap) {
     const fresh = candidates(lines, size, moment, passage, { asked, rules, played: played.current });
@@ -143,6 +151,7 @@ export function Game({
           <summary>
             Options : {moment.toLowerCase()}, {PASSAGE_TEXTS[passage]},{" "}
             {short ? `${rules.intro} s avant la coupure` : "depuis le début"}
+            {fill && ", avec ma voix"}
           </summary>
           <fieldset className="moments">
             <legend>À quel moment ?</legend>
@@ -171,6 +180,20 @@ export function Game({
             <input type="checkbox" checked={short} onChange={(e) => set({ short: e.target.checked })} />
             Démarrer {rules.intro} s avant la coupure
           </label>
+          {canListen() && (
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={fill}
+                onChange={(e) => {
+                  setFill(e.target.checked);
+                  saveWantsListen("remplir", e.target.checked);
+                }}
+              />
+              Remplir les mots avec ma voix
+            </label>
+          )}
+          {fill && <EarState ear={ear} />}
           <button onClick={onRules}>
             <SettingsIcon /> Régler le choix des passages
           </button>
@@ -192,6 +215,7 @@ export function Game({
       points={points}
       hint
       tv={tv}
+      ear={fill && (ear.state === "ready" || ear.state === "loading") ? ear : undefined}
       onResult={({ marks, hint }) => {
         onPlay({
           date: Date.now(),
@@ -222,4 +246,25 @@ export function Game({
       )}
     </Cut>
   );
+}
+
+/** Où en est la reconnaissance vocale, et de quoi la télécharger. */
+function EarState({ ear }: { ear: Ear }) {
+  if (ear.state === "off" && !ear.kept)
+    return (
+      <button onClick={ear.load}>
+        <DownloadIcon /> Télécharger l'écoute (86 Mo, une fois)
+      </button>
+    );
+  if (ear.state === "failed") return <p className="error">L'écoute n'a pas pu démarrer.</p>;
+  if (ear.state === "ready")
+    return (
+      <p>
+        Le site écoute autour de la coupure et écrit ce que vous chantez. Vous corrigez avant de valider. Votre voix
+        reste sur cet appareil. Reconnaissance vocale : <a href="https://huggingface.co/Banafo/Kroko-ASR">Kroko ASR</a>{" "}
+        (CC BY-SA).
+      </p>
+    );
+  const busy = ear.progress > 0 && ear.progress < 0.99;
+  return <p role="status">{busy ? `Téléchargement : ${Math.round(ear.progress * 100)} %` : "Préparation de l'écoute…"}</p>;
 }

@@ -1,21 +1,32 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BIG, CACHE } from "./ear";
 import type { Answer, Ask } from "./ear.worker";
+import type { Piece } from "./fill";
+import { canRecord } from "./recorder";
 
-const KEY = "suivre";
-export const canListen = () => "caches" in window && "AudioWorkletNode" in window && "WebAssembly" in window;
-export const wantsListen = () => canListen() && localStorage.getItem(KEY) === "oui";
-export const saveWantsListen = (on: boolean) => localStorage.setItem(KEY, on ? "oui" : "non");
+/** Où sert la voix : suivre la chanson entière, ou remplir les mots manquants. */
+type Use = "suivre" | "remplir";
+export const canListen = () =>
+  canRecord() && "caches" in window && "AudioWorkletNode" in window && "WebAssembly" in window;
+export const wantsListen = (use: Use) => canListen() && localStorage.getItem(use) === "oui";
+export const saveWantsListen = (use: Use, on: boolean) => localStorage.setItem(use, on ? "oui" : "non");
 
 const base = () => new URL("voix/", document.baseURI).href;
 /** Le modèle est-il déjà sur l'appareil ? */
-export const isKept = async () => !!(await (await caches.open(CACHE)).match(base() + BIG));
+const isKept = async () => !!(await (await caches.open(CACHE)).match(base() + BIG));
 
 /** Reconnaît ce qui est chanté au micro, sur l'appareil. */
 export function useListen() {
   const [state, setState] = useState<"off" | "loading" | "ready" | "failed">("off");
   const [progress, setProgress] = useState(0);
-  const [text, setText] = useState("");
+  const [kept, setKept] = useState(false);
+  useEffect(() => {
+    if (canListen()) isKept().then(setKept, () => {});
+  }, []);
+  const [pieces, setPieces] = useState<Piece[]>([]);
+  const text = useMemo(() => pieces.map((p) => p.text).join(""), [pieces]);
+  /** Durée du son écouté, en secondes. */
+  const seconds = useRef(0);
   /** Tout ce qui a été chanté a été traité. */
   const [over, setOver] = useState(false);
   const worker = useRef<Worker | null>(null);
@@ -55,7 +66,7 @@ export function useListen() {
       else if ("progress" in data) setProgress(data.progress);
       else if ("ready" in data) setState("ready");
       else if (data.turn === turn.current) {
-        if (data.text) setText((t) => t + data.text);
+        if (data.pieces.length) setPieces((p) => [...p, ...data.pieces]);
         if (data.over) setOver(true);
       }
     };
@@ -65,7 +76,8 @@ export function useListen() {
   /** Écoute un micro déjà ouvert. */
   const start = async (stream: MediaStream) => {
     close();
-    setText("");
+    setPieces([]);
+    seconds.current = 0;
     setOver(false);
     send({ start: ++turn.current });
     const context = new AudioContext({ sampleRate: 16000 });
@@ -74,7 +86,11 @@ export function useListen() {
     await context.audioWorklet.addModule("voix-micro.js");
     if (live.current !== session) return;
     const node = new AudioWorkletNode(context, "micro");
-    node.port.onmessage = (e) => live.current === session && send({ sound: e.data });
+    node.port.onmessage = (e) => {
+      if (live.current !== session) return;
+      seconds.current += e.data.length / context.sampleRate;
+      send({ sound: e.data });
+    };
     context.createMediaStreamSource(stream).connect(node).connect(context.destination);
     // L'écran ne doit pas s'éteindre pendant qu'on chante.
     const lock = await navigator.wakeLock?.request("screen").catch(() => undefined);
@@ -85,5 +101,6 @@ export function useListen() {
     close();
     send({ stop: true });
   };
-  return { state, progress, text, over, load, start, stop };
+  return { state, progress, kept, pieces, text, seconds, over, load, start, stop, close };
 }
+export type Ear = ReturnType<typeof useListen>;

@@ -48,7 +48,7 @@ export const plain = (text: string) =>
     .split(/[^a-z0-9]+/)
     .filter(Boolean);
 
-const swap = (a: string, b: string) => {
+export const swap = (a: string, b: string) => {
   if (a === b) return 0;
   const vowels = +VOWELS.includes(a) + +VOWELS.includes(b);
   if (vowels === 2) return 0.6;

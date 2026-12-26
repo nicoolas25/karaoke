@@ -4,7 +4,7 @@ import { Karaoke, Words } from "./Bars";
 import { follow, type Followed } from "./follow";
 import type { Play } from "./history";
 import { DownloadIcon, NextIcon, OkIcon, PauseIcon, PlayIcon, RetryIcon, SettingsIcon, SingIcon } from "./icons";
-import { canListen, isKept, saveWantsListen, useListen, wantsListen } from "./listen";
+import { canListen, saveWantsListen, wantsListen, type Ear } from "./listen";
 import { canRecord, saveWantsRecord, useRecorder, useReplay, wantsRecord } from "./recorder";
 import { syllables } from "./rhythm";
 import type { Song } from "./songs";
@@ -23,11 +23,13 @@ type Props = {
   shown: number;
   yt: ReturnType<typeof useYouTube>;
   onPlay: (play: Omit<Play, "song" | "video">) => void;
+  /** Reconnaissance vocale, partagée avec le jeu. */
+  ear: Ear;
   onBack: () => void;
 };
 
 /** Toute la chanson de mémoire : la vidéo donne le départ puis s'arrête, on chante la suite seul et on relève ses erreurs. */
-export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
+export function WholeSong({ song, shown, yt, ear, onPlay, onBack }: Props) {
   const { lines, offset } = song;
   const hidden = lines.flatMap((l, i) => (isSung(l) ? [i] : [])).slice(shown);
   // Coupe juste avant la première ligne cachée : le chanteur ne doit pas la souffler.
@@ -51,12 +53,8 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
   const { take } = recorder;
   const replay = useReplay(take);
 
-  const [listen, setListen] = useState(() => canRecord() && wantsListen());
-  const ear = useListen();
-  const [kept, setKept] = useState(false);
-  useEffect(() => {
-    if (canListen()) isKept().then(setKept, () => {});
-  }, []);
+  const [listen, setListen] = useState(() => wantsListen("suivre"));
+  const { kept } = ear;
   // Déjà sur l'appareil : se prépare tout seul. Sinon, le téléchargement se demande.
   useEffect(() => {
     if (listen && kept) ear.load();
@@ -101,7 +99,13 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
     yt.player.current?.seekTo(Math.max(0, lines.find(isSung)!.t + offset - 5), true);
     yt.player.current?.playVideo();
   };
-  useEffect(() => () => yt.player.current?.pauseVideo(), []);
+  useEffect(
+    () => () => {
+      yt.player.current?.pauseVideo();
+      ear.close();
+    },
+    [],
+  );
   useEffect(() => {
     if (step !== "intro" || !yt.playing) return;
     if (yt.time < cut) return setArmed(true);
@@ -182,14 +186,14 @@ export function WholeSong({ song, shown, yt, onPlay, onBack }: Props) {
             <span>M'enregistrer pour me réécouter</span>
           </label>
         )}
-        {canRecord() && canListen() && (
+        {canListen() && (
           <label className="check record">
             <input
               type="checkbox"
               checked={listen}
               onChange={(e) => {
                 setListen(e.target.checked);
-                saveWantsListen(e.target.checked);
+                saveWantsListen("suivre", e.target.checked);
               }}
             />
             <span>Repérer mes erreurs pendant que je chante</span>

@@ -1,6 +1,7 @@
 import * as ort from "onnxruntime-web/wasm";
 import engine from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 import { BIG, CACHE, createEar } from "./ear";
+import type { Piece } from "./fill";
 
 /** Reçu : adresse du modèle, puis « start » avec le numéro du chant, morceaux de son, « stop ». */
 export type Ask = { load: string } | { start: number } | { sound: Float32Array } | { stop: true };
@@ -8,7 +9,7 @@ export type Answer =
   | { progress: number }
   | { ready: true }
   /** Texte nouvellement entendu ; `over` : tout a été traité. */
-  | { turn: number; text: string; over: boolean }
+  | { turn: number; pieces: Piece[]; over: boolean }
   | { error: string };
 
 const say = (a: Answer) => postMessage(a);
@@ -72,9 +73,9 @@ onmessage = ({ data }: MessageEvent<Ask>) => {
       else if ("start" in data) {
         turn = data.start;
         await ear.reset();
-      } else if ("sound" in data) say({ turn, text: await ear.hear(data.sound), over: false });
+      } else if ("sound" in data) say({ turn, pieces: await ear.hear(data.sound), over: false });
       // Un peu de silence pousse les derniers mots hors du modèle.
-      else say({ turn, text: await ear.hear(new Float32Array(RATE * 1.5)), over: true });
+      else say({ turn, pieces: await ear.hear(new Float32Array(RATE * 1.5)), over: true });
     })
     .catch((e) => say({ error: String(e?.message ?? e) }));
 };
