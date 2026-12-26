@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { lineStarts, STEP } from "./voice";
+import { lineStarts, STEP, sungTime } from "./voice";
 
 /** Volume d'un chant : des durées en secondes, silence puis voix, en alternance. */
 const sing = (...times: number[]) => times.flatMap((s, i) => Array(Math.round(s / STEP)).fill(i % 2 ? 0.5 : 0.01));
@@ -15,4 +15,9 @@ test("sans silence entre les lignes, les répartit selon leur longueur", () => {
 
 test("un enregistrement vide ne casse rien", () => {
   expect(lineStarts([], [5, 5])).toEqual([0, 0]);
+});
+
+test("le temps de chant ignore les longues hésitations", () => {
+  expect(sungTime(sing(5, 3, 0.5, 2, 20, 4, 8))).toBeCloseTo(10.5, 0);
+  expect(sungTime([])).toBe(0);
 });
