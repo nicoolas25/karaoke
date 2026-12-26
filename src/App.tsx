@@ -4,6 +4,7 @@ import { REMIND, unsaved, type Saved } from "./backup";
 import { useDemo } from "./demo";
 import { draw } from "./draw";
 import { loadEntries, ready, type Entry } from "./entries";
+import { WithFill, type Fill } from "./FillOption";
 import { FindVideo } from "./FindVideo";
 import { Game } from "./Game";
 import { Catalogue } from "./Catalogue";
@@ -153,8 +154,9 @@ export function App() {
   };
   const tab = tabOf(page);
 
-  const board = (
+  const board = (fill: Fill) => (
     <MatchPage
+      fill={fill}
       match={match}
       results={results}
       entries={entries}
@@ -285,31 +287,37 @@ export function App() {
         />
       )}
       {page.view === "key" && <KeyPage onBack={back} />}
-      {page.view === "match" &&
-        (page.singing && match && entries.length > 0 ? (
-          <MatchSong
-            // Une chanson remplacée ou lancée repart de zéro ; un résultat noté, non.
-            key={round}
-            match={match}
-            entries={entries}
-            songs={songs}
-            rules={rules}
-            tv={tv}
-            demo={demo}
-            onPlay={notePlay}
-            onForget={(date) => changePlays(plays.filter((p) => p.date !== date))}
-            onSave={save}
-            onMatch={changeMatch}
-            onSwap={(song) => {
-              changeMatch(swapSong(match, entries, song));
-              setRound(round + 1);
-            }}
-            onBack={back}
-            board={board}
-          />
-        ) : (
-          board
-        ))}
+      {page.view === "match" && (
+        <WithFill>
+          {(fill) =>
+            page.singing && match && entries.length > 0 ? (
+              <MatchSong
+                // Une chanson remplacée ou lancée repart de zéro ; un résultat noté, non.
+                key={round}
+                match={match}
+                entries={entries}
+                songs={songs}
+                rules={rules}
+                tv={tv}
+                demo={demo}
+                onPlay={notePlay}
+                onForget={(date) => changePlays(plays.filter((p) => p.date !== date))}
+                onSave={save}
+                onMatch={changeMatch}
+                onSwap={(song) => {
+                  changeMatch(swapSong(match, entries, song));
+                  setRound(round + 1);
+                }}
+                onBack={back}
+                board={board(fill)}
+                ear={fill.active}
+              />
+            ) : (
+              board(fill)
+            )
+          }
+        </WithFill>
+      )}
       {page.view === "song" && (
         <SongScreen
           key={page.id + (page.aim ? aimText(page.aim) : "")}

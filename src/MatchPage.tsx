@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { loadThemes, type Entry, type Themes } from "./entries";
+import { FillOption, type Fill } from "./FillOption";
 import { AddIcon, BackIcon, CloseIcon, DeleteIcon, MatchIcon, OkIcon, SaveIcon, SingIcon } from "./icons";
 import {
   boardOf,
@@ -37,6 +38,7 @@ type Props = {
   open?: number;
   onOpen: (cell: number) => void;
   onBack: () => void;
+  fill: Fill;
 };
 
 const and = new Intl.ListFormat("fr", { type: "conjunction" });
@@ -49,6 +51,8 @@ const wordsOf = (points: number) => {
   return min === max ? `${min} mots` : `${min} ou ${max} mots`;
 };
 
+const FILL = "Remplir les mots avec la voix du joueur";
+
 /** Match à plusieurs : préparation, tableau des thèmes, résultats. */
 export function MatchPage(props: Props) {
   return (
@@ -58,7 +62,7 @@ export function MatchPage(props: Props) {
   );
 }
 
-function Lobby({ results, entries, onMatch, onResults }: Props) {
+function Lobby({ results, entries, fill, onMatch, onResults }: Props) {
   const last = results.toSorted((a, b) => b.date - a.date)[0];
   const known = ranking(results);
   const [names, setNames] = useState(last?.players ?? ["", ""]);
@@ -143,6 +147,7 @@ function Lobby({ results, entries, onMatch, onResults }: Props) {
           <input type="checkbox" checked={final} onChange={(e) => setFinal(e.target.checked)} />
           Finale pour le vainqueur
         </label>
+        <FillOption fill={fill} label={FILL} />
         <label>
           Compter dans mes progrès
           <select value={me ?? ""} onChange={(e) => setMe(e.target.value === "" ? undefined : Number(e.target.value))}>
@@ -217,7 +222,7 @@ function Lobby({ results, entries, onMatch, onResults }: Props) {
 }
 
 function Running(props: Props & { match: Match }) {
-  const { match, results, entries, songs, onMatch, onResults, onSing, open, onOpen, onBack } = props;
+  const { match, results, entries, songs, onMatch, onResults, onSing, open, onOpen, onBack, fill } = props;
   const syncOfSong = (song: string) =>
     syncOf(
       entries.find((e) => keyOf(e) === song),
@@ -354,6 +359,9 @@ function Running(props: Props & { match: Match }) {
         </>
       )}
 
+      {/* « La même chanson » se joue sans arrêter la musique : le micro n'y sert pas. */}
+      {phase !== "end" && phase !== "same" && <FillOption fill={fill} label={FILL} />}
+
       {phase !== "end" && (
         <button
           className="quiet danger"
@@ -448,6 +456,10 @@ const HowTo = () => (
         </li>
         <li>Vos règles de « Choix des passages » (dans Réglages) s'appliquent aux thèmes et à la finale.</li>
         <li>Vous pouvez taper votre réponse, ou la chanter et laisser les autres juger.</li>
+        <li>
+          Avec « {FILL} », le site écrit ce qu'il entend après la coupure. Corrigez avant de bloquer les paroles : il se
+          trompe parfois, et il écrit aussi ce que soufflent les autres joueurs. Il n'écoute pas « La même chanson ».
+        </li>
         <li>
           Les thèmes et leurs paires de chansons sont ceux de l'émission depuis 2007, d'après le{" "}
           <a href="https://n-oubliez-pas-les-paroles.fandom.com/fr/">wiki NOPLP</a> (CC BY-SA).

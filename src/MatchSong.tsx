@@ -4,6 +4,7 @@ import type { Play } from "./history";
 import { analyse } from "./structure";
 import { Cut } from "./Cut";
 import type { Entry } from "./entries";
+import type { Ear } from "./listen";
 import { reviewGap, type Gap } from "./game";
 import { BackIcon, DrawIcon, NextIcon, OkIcon, RetryIcon, SingIcon, SyncIcon } from "./icons";
 import {
@@ -41,6 +42,8 @@ type Props = {
   rules: Rules;
   tv: Tv;
   demo: boolean;
+  /** Pré-remplit la réponse avec ce qui est chanté. */
+  ear?: Ear;
   /** Tour du joueur dont les progrès sont suivis. */
   onPlay: (play: Play) => void;
   /** Oublie une partie notée, quand le tour est rejoué. */
@@ -264,7 +267,7 @@ function Task({ start, ...props }: TaskProps) {
 
 type CutProps = TaskProps & { note: (gap: Gap, result: { marks: boolean[]; hint: boolean }) => void };
 
-function Theme({ start, note, song, yt, rules, tv, again, onSeen, onMatch, onSwap, onBack }: CutProps) {
+function Theme({ start, note, song, yt, rules, tv, ear, again, onSeen, onMatch, onSwap, onBack }: CutProps) {
   const { pending, players } = start;
   const { points, theme } = start.boards[boardOf(start)][pending!.cell];
   const player = players[playerOf(start)];
@@ -293,7 +296,8 @@ function Theme({ start, note, song, yt, rules, tv, again, onSeen, onMatch, onSwa
       lead={rules.lead}
       points={points}
       hint={false}
-      aloud
+      singer={player}
+      ear={ear}
       tv={tv.on}
       onStop={onSeen}
       onResult={(result) => {
@@ -336,7 +340,7 @@ function Same({ start, song, yt, again, onSeen, onMatch, onSwap, onBack }: TaskP
   );
 }
 
-function Final({ start, note, song, yt, rules, tv, again, onSeen, onNext, onMatch, onSwap, onBack }: CutProps) {
+function Final({ start, note, song, yt, rules, tv, ear, again, onSeen, onNext, onMatch, onSwap, onBack }: CutProps) {
   const [match, setMatch] = useState(() => {
     const { aims, level } = start.final!;
     const open = openLine(start, start.final!.song!, song.lines);
@@ -380,7 +384,8 @@ function Final({ start, note, song, yt, rules, tv, again, onSeen, onNext, onMatc
       points={euros(gain)}
       hint={!hint}
       hintLabel="Initiales (une seule fois)"
-      aloud
+      singer={player}
+      ear={ear}
       tv={tv.on}
       onStop={onSeen}
       onResult={(result) => {
