@@ -4,7 +4,9 @@ import type { Moment, Passage } from "./game";
 import type { Wanted } from "./lyrics";
 import { TOPICS, type Topic } from "./rules";
 
-export type Step = "edit" | "play" | "whole";
+/** Épreuves : quelques mots, « La même chanson » et « La finale ». */
+export type Mode = "play" | "whole" | "final";
+export type Step = "edit" | Mode;
 /** Types de chanson, d'après les catégories du wiki (scripts/tags.mjs). */
 export const TYPES = {
   rap: "Rap",
@@ -40,7 +42,7 @@ export type Filters = {
   level?: Level | "inconnue";
   sort?: Sort;
 };
-export type Settings = { size: number; moment: Moment; passage: Passage; short: boolean };
+export type Settings = { mode: Mode; size: number; moment: Moment; passage: Passage; short: boolean };
 export type Target =
   | { view: "home" }
   | { view: "list"; filters: Filters }
@@ -72,10 +74,11 @@ export type SongPage = {
 
 export const DECADES = [2020, 2010, 2000, 1990, 1980, 1970, 1960, 1950, 1940, 1930];
 export const FILTERS: Filters = { list: "classic", period: 0, query: "" };
-export const SETTINGS: Settings = { size: 5, moment: "Au hasard", passage: "tous", short: false };
+export const SETTINGS: Settings = { mode: "play", size: 5, moment: "Au hasard", passage: "tous", short: false };
 
 const LISTS = { classic: "classique", same: "meme-chanson", mine: "mes-chansons" };
-const STEPS = { edit: "calage", play: "jeu", whole: "entiere" };
+const MODES = { play: "jeu", whole: "entiere", final: "finale" };
+const STEPS = { edit: "calage", ...MODES };
 const PAGES = {
   review: "revision",
   stats: "statistiques",
@@ -124,11 +127,12 @@ export function toUrl(page: Target): string {
   if (page.view in PAGES) put({ ecran: PAGES[page.view as keyof typeof PAGES] });
   if (page.view === "match") put({ tour: page.singing && "chanson" });
   if (page.view === "song") {
-    const { size, moment, passage, short } = page.settings;
+    const { mode, size, moment, passage, short } = page.settings;
     put({ chanson: page.id });
     song(page.wanted);
     put({
       ecran: page.step && STEPS[page.step],
+      epreuve: mode !== SETTINGS.mode && MODES[mode],
       mots: size !== SETTINGS.size && size,
       moment: MOMENTS[moment],
       passage: PASSAGES[passage],
@@ -162,6 +166,7 @@ export function fromUrl(search: string): Target {
       origin: -1,
       step: keyOf(STEPS, get("ecran")),
       settings: {
+        mode: keyOf(MODES, get("epreuve")) ?? SETTINGS.mode,
         size: Number.isInteger(size) && size >= 1 && size <= 15 ? size : SETTINGS.size,
         moment: keyOf(MOMENTS, get("moment")) ?? SETTINGS.moment,
         passage: keyOf(PASSAGES, get("passage")) ?? SETTINGS.passage,

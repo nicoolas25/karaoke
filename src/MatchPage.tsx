@@ -20,7 +20,7 @@ import {
   type Match,
   type Result,
 } from "./match";
-import { euros } from "./MatchSong";
+import { euros } from "./points";
 import { LEVELS } from "./points";
 import { keyOf, syncOf, type Song, type Sync } from "./songs";
 import { Synced } from "./Synced";

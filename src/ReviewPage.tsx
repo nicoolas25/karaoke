@@ -97,7 +97,7 @@ export function ReviewPage({ today, rules, onItem, onSong, onRules, onBack }: Pr
             <li>Réussi le jour prévu : une boîte de plus.</li>
             <li>Réussi avec les initiales : il reste dans sa boîte.</li>
             <li>Réussi avant le jour prévu : rien ne change.</li>
-            <li>Chanson entière : chaque ligne ratée devient un passage à revoir.</li>
+            <li>La même chanson : chaque ligne ratée devient un passage à revoir.</li>
           </ul>
           <p>
             Au plus {rules.reviewCount} passages et {rules.reviewNew} nouvelles chansons par jour.

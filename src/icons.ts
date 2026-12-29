@@ -16,7 +16,6 @@ export {
   KeyRound as KeyIcon,
   Lock as LockIcon,
   Trophy as MatchIcon,
-  Brain as MemoryIcon,
   Menu as MenuIcon,
   ChevronDown as MoreIcon,
   ArrowRight as NextIcon,

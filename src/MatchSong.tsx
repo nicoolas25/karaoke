@@ -33,6 +33,7 @@ import type { Tv } from "./tv";
 import { TvButtons } from "./TvControls";
 import { toWords } from "./text";
 import { sameLine } from "./wiki";
+import { euros } from "./points";
 import { WholeSong } from "./WholeSong";
 import { useYouTube } from "./youtube";
 
@@ -58,8 +59,6 @@ type Props = {
   onSwap: (song: string) => void;
   onBack: () => void;
 };
-
-export const euros = (n: number) => `${n.toLocaleString("fr-FR")} €`;
 
 /** Chanson à chanter maintenant, d'après l'avancement du match. */
 export const songOf = (m: Match) => {

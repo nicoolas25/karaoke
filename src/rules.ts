@@ -211,7 +211,7 @@ export const TOPICS: Record<Topic, { title: string; sections: Section[] }> = {
       },
       {
         key: "shown",
-        label: "Chanson entière : lignes affichées",
+        label: "La même chanson : lignes affichées",
         help: "Lignes montrées avant de tout cacher. Sans changement, elles disparaissent là où l'émission coupe, si le wiki l'indique.",
         min: 0,
         max: 20,

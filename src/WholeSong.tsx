@@ -195,7 +195,7 @@ export function WholeSong({ song, shown = 0, yt, ear, onPlay, onBack, turn }: Pr
   if (step === "ready")
     return (
       <section className="lyrics briefing">
-        <h2>{turn ? `${turn.player}, à vous !` : "Chanson entière de mémoire"}</h2>
+        <h2>{turn ? `${turn.player}, à vous !` : "La même chanson"}</h2>
         {goal}
         <ol>
           <li>La vidéo joue le début, puis s'arrête.</li>

@@ -45,7 +45,7 @@ export function MorePage({ rules, display, unsaved, demo, onDemo, onGo }: Props)
       {topic(
         SingIcon,
         "deroulement",
-        `Départ court : ${rules.intro} s · chanson entière : ${rules.shown} lignes affichées`,
+        `Départ court : ${rules.intro} s · même chanson : ${rules.shown} lignes affichées`,
       )}
       {topic(ReviewIcon, "revision", `Par jour : ${rules.reviewCount} passages, ${rules.reviewNew} nouvelles chansons`)}
       <h3>Écran</h3>

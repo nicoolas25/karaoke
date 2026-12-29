@@ -432,6 +432,11 @@ details section { display: grid; gap: 10px; }
 .board b { top: calc(50% - 17px); font-size: 30px; }
 .board :disabled { opacity: 0.3; }
 .three { grid-template-columns: repeat(3, 1fr); }
+.levels { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.levels b { display: block; font: 24px/1.2 var(--show); color: var(--sung); }
+.phone:not(.tv) .levels { grid-auto-flow: row; }
+.phone:not(.tv) .levels li { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: baseline; text-align: left; }
+.phone:not(.tv) .levels b { text-align: right; }
 .three button { padding-inline: 4px; }
 .players { flex-wrap: nowrap; }
 .ranking { width: 100%; border-spacing: 0 6px; }

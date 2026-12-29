@@ -329,7 +329,8 @@ export function App() {
           song={songs.find((s) => s.videoId === page.id)}
           entry={entries.find((e) => e.video === page.id)}
           step={page.step}
-          settings={page.settings}
+          // Une page gardée par le navigateur peut dater d'avant le choix de l'épreuve.
+          settings={{ ...SETTINGS, ...page.settings }}
           rules={rules}
           onRules={() => go({ view: "rules", topic: "coupure", id: page.id })}
           onSettings={(settings) => {
@@ -460,7 +461,7 @@ function SongScreen({
   // Minutage faux, venu du site de paroles : on prend une autre version, sauf en pleine partie.
   const [mended, setMended] = useState(false);
   const duration = entry?.duration ?? yt.info.duration;
-  const checkable = !!song?.lines.length && !!duration && step !== "play" && step !== "whole";
+  const checkable = !!song?.lines.length && !!duration && (!step || step === "edit");
   useEffect(() => {
     if (!checkable) return;
     let alive = true;

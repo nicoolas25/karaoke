@@ -21,3 +21,5 @@ export function rescale(best: number, wins: { total: number; hint?: boolean }[])
   // Record plus ancien que l'historique : seul le nombre de points dit combien il y avait de mots.
   return Math.max(now, best % 10 ? pointsFor(best / 5, true) : pointsFor(best / 10));
 }
+
+export const euros = (n: number) => `${n.toLocaleString("fr-FR")} €`;

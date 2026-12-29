@@ -12,7 +12,7 @@ beforeEach(() => {
 });
 
 test("reprend les derniers choix", () => {
-  const own = { size: 9, moment: "Fin", passage: "refrain", short: true } as const;
+  const own = { mode: "whole", size: 9, moment: "Fin", passage: "refrain", short: true } as const;
   saveLast(own);
   expect(loadLast()).toEqual(own);
 });

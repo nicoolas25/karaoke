@@ -35,7 +35,7 @@ const pages: Target[] = [
     wanted: song,
     origin: -1,
     step: "play",
-    settings: { size: 8, moment: "Début", passage: "refrain", short: true },
+    settings: { mode: "final", size: 8, moment: "Début", passage: "refrain", short: true },
   },
 ];
 
