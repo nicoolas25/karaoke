@@ -313,6 +313,7 @@ export function App() {
                 onBack={back}
                 board={board(fill)}
                 ear={fill.active}
+                voice={fill.ear}
               />
             ) : (
               board(fill)
@@ -477,7 +478,11 @@ function SongScreen({
 
   // Après chaque calage, on cherche le texte de l'émission. En cas de panne, on réessaiera à la prochaine ouverture.
   const pending =
-    song && song.lines.length > 0 && (!song.asked || song.lines.some((l) => l.lrc && !l.versions)) ? song : null;
+    song &&
+    song.lines.length > 0 &&
+    (!song.asked || song.cut === undefined || song.lines.some((l) => l.lrc && !l.versions))
+      ? song
+      : null;
   useEffect(() => {
     if (!pending) return;
     let alive = true;

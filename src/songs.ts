@@ -16,6 +16,8 @@ export type Song = {
   wiki?: string | null;
   /** Passages demandés dans l'émission, mots normalisés séparés par des espaces. */
   asked?: string[];
+  /** Où les paroles disparaissent dans « La même chanson », voir `parseSame`. */
+  cut?: string;
   /** Paroles choisies sur LRCLIB. */
   track?: number;
   /** Paroles collées à la main : on ne saurait pas les retrouver. */
@@ -43,7 +45,7 @@ export const printOf = (lines: Line[]): Print => [lines.length, lines[0].t, line
 export const samePrint = (a: Print, b: Print) => a.every((v, i) => Math.abs(v - b[i]) < 0.02);
 
 /** La chanson sans ses paroles, avec de quoi les retrouver. */
-export function lighten({ asked: _, ...song }: Song): Song {
+export function lighten({ asked: _, cut: __, ...song }: Song): Song {
   return song.lines.length ? { ...song, lines: [], print: printOf(song.lines) } : song;
 }
 

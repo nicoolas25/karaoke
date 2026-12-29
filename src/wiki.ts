@@ -1,7 +1,7 @@
 import { align } from "./align";
 import { loadEntries } from "./entries";
 import type { Song } from "./songs";
-import { normalize, toWords } from "./text";
+import { normalize, toWords, type Line } from "./text";
 
 const WIKI = "https://n-oubliez-pas-les-paroles.fandom.com/fr";
 
@@ -67,6 +67,47 @@ export function parseAsked(source: string): string[] {
   return [...new Set(found)];
 }
 
+/**
+ * Où les paroles disparaissent dans « La même chanson » : mots normalisés donnés, puis attendus, séparés par « | ».
+ * La coupure la plus utilisée l'emporte ; vide s'il n'y en a pas.
+ */
+export function parseSame(source: string): string {
+  const [, text = ""] = source.split(/^==+[^=\n]*m[êe]me chanson[^=\n]*==+\s*$/im);
+  const rows = text.split(/^==?[^=]/m)[0].split("\n");
+  const cuts = rows.flatMap((row, i) => {
+    const [before, after] = row.split(/\[\s*coupure\s*\]/i);
+    if (!after || /ici (donner|mettre)/i.test(row)) return [];
+    const next = rows.slice(i + 1).findIndex((r) => /\[\s*coupure\s*\]/i.test(r));
+    const dates =
+      rows
+        .slice(i, next < 0 ? undefined : i + 1 + next)
+        .join(" ")
+        .match(/\d\d\/\d\d\/\d{4}/g) ?? [];
+    const clean = (s: string) => normalize(s.replace(/<[^>]*>|\([^)]*\)/g, " "));
+    return [{ cut: `${clean(before).slice(-24)}|${clean(after).slice(0, 16)}`, uses: dates.length }];
+  });
+  return cuts.reduce((a, b) => (b.uses > a.uses ? b : a), { cut: "", uses: -1 }).cut;
+}
+
+/** Première ligne sans paroles dans « La même chanson » ; -1 si on ne la retrouve pas. */
+export function sameLine(lines: Line[], cut = ""): number {
+  const [before, after] = cut.split("|");
+  if (!before || !after) return -1;
+  const keys = lines.map((l) => normalize(l.text));
+  const text = keys.join("");
+  const only = (part: string) => (part.length > 9 && text.split(part).length === 2 ? text.indexOf(part) : -1);
+  const both = text.indexOf(before + after);
+  const place = both >= 0 ? both + before.length : only(after) >= 0 ? only(after) : only(before) + before.length;
+  if (both < 0 && only(after) < 0 && only(before) < 0) return -1;
+  let start = 0;
+  // Coupure au milieu d'une ligne : on finit la ligne.
+  return keys.findIndex((key) => {
+    const here = start;
+    start += key.length;
+    return key && here >= place && here > 0;
+  });
+}
+
 /** Page du wiki d'une chanson, d'après la liste de l'émission. */
 async function findPage({ title, artist }: Song): Promise<string | null> {
   const { songs } = await loadEntries();
@@ -81,7 +122,7 @@ async function findPage({ title, artist }: Song): Promise<string | null> {
 /** Remplace le texte par celui de l'émission quand le wiki l'a et qu'il se cale sur les temps. */
 export async function withShowLyrics(song: Song): Promise<Song> {
   const page = await findPage(song);
-  if (!page) return { ...song, wiki: null, asked: [] };
+  if (!page) return { ...song, wiki: null, asked: [], cut: "" };
   const params = new URLSearchParams({
     action: "query",
     prop: "revisions",
@@ -99,5 +140,6 @@ export async function withShowLyrics(song: Song): Promise<Song> {
   const synced = song.lines.map(({ t, text, lrc }) => ({ t, text: lrc ?? text }));
   const lines = align(synced, parseWiki(source));
   const asked = parseAsked(source);
-  return lines ? { ...song, asked, lines, wiki: page } : { ...song, asked, lines: synced, wiki: null };
+  const cut = parseSame(source);
+  return lines ? { ...song, asked, cut, lines, wiki: page } : { ...song, asked, cut, lines: synced, wiki: null };
 }

@@ -15,7 +15,6 @@ import {
   pointsOf,
   ranking,
   readResults,
-  sameHoles,
   startOrder,
   stopFinal,
   swapSong,
@@ -148,9 +147,6 @@ test("les mots manquants suivent les paliers", () => {
   places.slice(1).forEach((p, i) => expect(p.line).toBeGreaterThan(places[i].last));
   expect(aims[4].size).toBeGreaterThanOrEqual(13);
   expect(places[4].line).toBeGreaterThan(30);
-  const holes = sameHoles(lines, 3);
-  expect(holes[0].line).toBe(3);
-  expect(holes.at(-1)!.words.length).toBeGreaterThan(holes[0].words.length);
 });
 
 test("après un calage, rien ne tombe dans les lignes entendues", () => {
@@ -175,7 +171,7 @@ test("après un calage, rien ne tombe dans les lignes entendues", () => {
   const redrawn = finalAims(lines, RULES, 20, aims.slice(0, 1), seeded(3));
   expect(redrawn[0]).toEqual(aims[0]);
   expect(locate(lines, redrawn[1])!.line).toBeGreaterThanOrEqual(20);
-  const holes = sameHoles(lines, 9);
-  expect(holes.every((h) => h.line >= 9)).toBe(true);
-  expect(sameHoles(lines, 9, true).some((h) => holes.some((o) => o.line === h.line))).toBe(false);
+  // La même chanson : là où l'émission coupe, sauf si la suite a déjà été entendue.
+  expect(openLine(m, "x", lines, 2)).toBe(2);
+  expect(openLine(heard, "x", lines, 2)).toBe(9);
 });

@@ -18,7 +18,6 @@ import {
   openLine,
   phaseOf,
   playerOf,
-  sameHoles,
   stopFinal,
   themeGap,
   toBeat,
@@ -28,11 +27,13 @@ import { MatchSync } from "./MatchSync";
 import { seconds } from "./Offset";
 import { prepare } from "./restore";
 import type { Rules } from "./rules";
-import { SameSong } from "./SameSong";
 import { keyOf, syncOf, type Song } from "./songs";
 import { Synced } from "./Synced";
 import type { Tv } from "./tv";
 import { TvButtons } from "./TvControls";
+import { toWords } from "./text";
+import { sameLine } from "./wiki";
+import { WholeSong } from "./WholeSong";
 import { useYouTube } from "./youtube";
 
 type Props = {
@@ -44,6 +45,8 @@ type Props = {
   demo: boolean;
   /** Pré-remplit la réponse avec ce qui est chanté. */
   ear?: Ear;
+  /** Reconnaissance vocale, même si on ne remplit pas les réponses avec elle. */
+  voice: Ear;
   /** Tour du joueur dont les progrès sont suivis. */
   onPlay: (play: Play) => void;
   /** Oublie une partie notée, quand le tour est rejoué. */
@@ -314,27 +317,29 @@ function Theme({ start, note, song, yt, rules, tv, ear, again, onSeen, onMatch, 
   );
 }
 
-function Same({ start, song, yt, again, onSeen, onMatch, onSwap, onBack }: TaskProps) {
+function Same({ start, song, yt, voice, again, onMatch, onSwap, onBack }: TaskProps) {
   const { same } = start;
-  const first = same.scores.every((s) => s === null);
-  // Tout le monde a les mêmes mots cachés : ceux du premier à chanter.
-  const from = first ? openLine(start, same.song, song.lines) : (same.from ?? 0);
-  const [holes] = useState(() => sameHoles(song.lines, from, same.shifted));
-  again.current = (seen) => (first && seen ? { ...start, same: { ...same, shifted: !same.shifted } } : start);
+  // Tout le monde part de la même ligne : celle du premier à chanter.
+  const from = same.scores.every((s) => s === null)
+    ? openLine(start, same.song, song.lines, sameLine(song.lines, song.cut))
+    : (same.from ?? 0);
+  again.current = () => start;
   const player = playerOf(start);
-  if (!holes.length) return <Unfit onSwap={() => onSwap(start.same.song)} />;
-  const total = holes.reduce((sum, h) => sum + h.words.length, 0);
+  const total = song.lines.slice(from).reduce((sum, l) => sum + toWords(l.text).length, 0);
+  if (!total) return <Unfit onSwap={() => onSwap(same.song)} />;
   return (
-    <SameSong
+    <WholeSong
       song={song}
-      holes={holes}
       yt={yt}
-      player={start.players[player]}
-      goal={toBeat(start, player)}
-      onSeen={onSeen}
-      onDone={(words) => {
-        onMatch(endSame({ ...start, same: { ...same, total, from } }, player, words));
-        onBack();
+      ear={voice}
+      turn={{
+        player: start.players[player],
+        from,
+        goal: toBeat(start, player),
+        onDone: (words) => {
+          onMatch(endSame({ ...start, same: { ...same, total, from } }, player, words));
+          onBack();
+        },
       }}
     />
   );

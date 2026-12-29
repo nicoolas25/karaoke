@@ -294,7 +294,7 @@ function Running(props: Props & { match: Match }) {
           <h2>La même chanson</h2>
           {match.same.scores.every((s) => s === null) ? (
             <p>
-              Tout le monde chante la même chanson, un point par mot trouvé, jusqu'à la première erreur. {name}{" "}
+              Tout le monde chante la même chanson de mémoire, un point par mot, jusqu'à la première erreur. {name}{" "}
               commence.{" "}
               {and.format(
                 sameOrder(match)
@@ -359,7 +359,7 @@ function Running(props: Props & { match: Match }) {
         </>
       )}
 
-      {/* « La même chanson » se joue sans arrêter la musique : le micro n'y sert pas. */}
+      {/* « La même chanson » n'a pas de mots à remplir. */}
       {phase !== "end" && phase !== "same" && <FillOption fill={fill} label={FILL} />}
 
       {phase !== "end" && (
@@ -447,8 +447,9 @@ const HowTo = () => (
         </li>
         <li>À deux, vous partagez cinq thèmes, comme dans l'émission. À partir de trois, chacun a ses cinq thèmes.</li>
         <li>
-          La même chanson : chacun la chante à son tour, sans avoir entendu les autres. Un point par mot trouvé, jusqu'à
-          la première erreur. Les autres joueurs font l'arbitre.
+          La même chanson : chacun la chante à son tour, sans avoir entendu les autres. La vidéo joue le début, puis il
+          faut chanter toute la suite de mémoire. Un point par mot, jusqu'à la première erreur. Les autres font
+          l'arbitre.
         </li>
         <li>
           En finale, le vainqueur monte cinq paliers, de {euros(1000)} à {euros(20000)}. Il peut demander les initiales
@@ -458,7 +459,7 @@ const HowTo = () => (
         <li>Vous pouvez taper votre réponse, ou la chanter et laisser les autres juger.</li>
         <li>
           Avec « {FILL} », le site écrit ce qu'il entend après la coupure. Corrigez avant de bloquer les paroles : il se
-          trompe parfois, et il écrit aussi ce que soufflent les autres joueurs. Il n'écoute pas « La même chanson ».
+          trompe parfois, et il écrit aussi ce que soufflent les autres joueurs.
         </li>
         <li>
           Les thèmes et leurs paires de chansons sont ceux de l'émission depuis 2007, d'après le{" "}

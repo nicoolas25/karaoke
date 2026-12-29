@@ -43,12 +43,10 @@ export type Match = {
     song: string;
     /** Mots trouvés par joueur ; null tant qu'il n'a pas chanté. */
     scores: (number | null)[];
-    /** Mots manquants de la chanson, connus une fois ses paroles chargées. */
+    /** Mots à chanter de mémoire, connus une fois les paroles chargées. */
     total?: number;
-    /** Première ligne qui peut avoir des mots cachés, fixée par le premier à chanter. */
+    /** Première ligne à chanter de mémoire, fixée par le premier à chanter. */
     from?: number;
-    /** Les mots cachés changent de lignes quand on les a déjà vus. */
-    shifted?: boolean;
   };
   /** Finale du vainqueur ; absente si on n'en veut pas. */
   final?: {
@@ -293,9 +291,9 @@ export const sungLines = (lines: Line[]) => lines.flatMap((l, i) => (toWords(l.t
 /** Premières lignes chantées, montrées pour caler : jamais de mots cachés dedans. */
 export const INTRO = 4;
 
-/** Première ligne où une coupure est permise dans la chanson `song`. */
-export const openLine = (m: Match, song: string, lines: Line[]) =>
-  Math.max(sungLines(lines)[INTRO] ?? 0, m.seen?.song === song ? m.seen.line : 0);
+/** Première ligne où une coupure est permise dans la chanson `song`. `cut` : celle de l'émission, si on la connaît. */
+export const openLine = (m: Match, song: string, lines: Line[], cut = -1) =>
+  Math.max(cut < 0 ? (sungLines(lines)[INTRO] ?? 0) : cut, m.seen?.song === song ? m.seen.line : 0);
 
 /** Note ce qui a été entendu ou vu d'une chanson, pour que la coupure tombe après. */
 export const markSeen = (m: Match, song: string, line: number): Match => ({
@@ -370,22 +368,6 @@ export function finalAims(
     after = last;
   }
   return aims;
-}
-
-/** Mots cachés de « la même chanson », à partir de la ligne `open` : une ligne sur deux, de plus en plus de mots. */
-export type Hole = { line: number; from: number; words: string[] };
-export function sameHoles(lines: Line[], open = 0, shifted = false): Hole[] {
-  const sung = lines.flatMap((l, line) => {
-    const words = toWords(l.text);
-    return words.length ? [{ line, words }] : [];
-  });
-  return sung.flatMap(({ line, words }, i) => {
-    if (line < open || i % 2 === (shifted ? 1 : 0) || isFiller(words)) return [];
-    const wanted = Math.min(words.length, 2 + Math.floor((6 * i) / sung.length));
-    // Jamais de trou juste après une apostrophe.
-    const count = wanted + (isElision(words[words.length - wanted - 1] ?? "") ? 1 : 0);
-    return [{ line, from: words.length - count, words: words.slice(-count) }];
-  });
 }
 
 const RUNNING = "match";

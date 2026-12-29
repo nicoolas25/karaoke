@@ -45,7 +45,10 @@ export async function mend(song: Song, duration = 0): Promise<Song | null> {
 
 /** Chanson de la liste prête à chanter sans calage à la main ; null si ses paroles ne vont pas avec la vidéo. */
 export async function prepare(entry: Entry, owned?: Song): Promise<Song | null> {
-  if (owned?.lines.length) return (await mend(owned, entry.duration).catch(() => null)) ?? owned;
+  if (owned?.lines.length) {
+    const song = (await mend(owned, entry.duration).catch(() => null)) ?? owned;
+    return song.cut === undefined ? withShowLyrics(song).catch(() => song) : song;
+  }
   const known = owned ? await withLines(owned) : await fromSite(entry.video!, entry);
   if (known) return known;
   const { title, artist, video, duration = 0 } = entry;

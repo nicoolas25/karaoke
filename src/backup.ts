@@ -79,7 +79,7 @@ export function fromFile(text: string): Saved & { date: string } {
 function mergeSong(own: Song, other: Song): Song {
   if ((other.saved ?? 0) <= (own.saved ?? 0)) return own;
   const known = own.lines.length > 0 && other.print && samePrint(printOf(own.lines), other.print);
-  return known ? { ...other, lines: own.lines, asked: own.asked, wiki: own.wiki } : other;
+  return known ? { ...other, lines: own.lines, asked: own.asked, cut: own.cut, wiki: own.wiki } : other;
 }
 
 /** Réunit la sauvegarde et ce qui est déjà sur l'appareil, sans rien perdre. */
