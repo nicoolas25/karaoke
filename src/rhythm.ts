@@ -1,8 +1,9 @@
-import { toWords, type Line } from "./text";
+import { isElision, toChunks, type Line } from "./text";
 
 /** Syllabes chantées, à peu près : les groupes de voyelles, sans le « e » muet final. */
 export const syllables = (text: string) =>
-  toWords(text).reduce((sum, word) => {
+  toChunks(text).reduce((sum, word) => {
+    if (isElision(word)) return sum;
     const plain = word.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
     const groups = plain.replace(/(?<=[aeiouy].*)(es?|ent)$/, "").match(/[aeiouyœæ]+/g);
     return sum + (groups?.length ?? 1);

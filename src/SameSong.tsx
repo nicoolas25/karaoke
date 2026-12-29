@@ -4,6 +4,7 @@ import { CloseIcon, OkIcon, UndoIcon } from "./icons";
 import type { Hole } from "./match";
 import { pace, sungLength } from "./rhythm";
 import type { Song } from "./songs";
+import { joinWords } from "./text";
 import type { useYouTube } from "./youtube";
 
 type Props = {
@@ -121,7 +122,7 @@ export function SameSong({ song, holes, yt, player, goal, onSeen, onDone }: Prop
       </div>
       {passed.length > 0 && (
         <p>
-          Il fallait chanter : <strong>{passed.at(-1)!.words.join(" ")}</strong>
+          Il fallait chanter : <strong>{joinWords(passed.at(-1)!.words)}</strong>
         </p>
       )}
     </section>

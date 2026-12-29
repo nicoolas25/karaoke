@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { startOf } from "./game";
 import { toWords, type Line } from "./text";
 
 /** Une ligne ; les mots qui diffèrent du disque sont soulignés, avec la version du disque au-dessus. */
@@ -36,8 +37,15 @@ export function Karaoke({ lines, time, hiddenFrom = () => undefined }: Props) {
   const content = (i: number) => {
     const from = hiddenFrom(i);
     if (from !== undefined)
-      return toWords(lines[i].text).map((w, k) =>
-        k < from ? <span key={k}>{w}</span> : <i key={k} className="dash" />,
+      return (
+        <>
+          {from > 0 && <span>{startOf(lines[i].text, from)}</span>}
+          {toWords(lines[i].text)
+            .slice(from)
+            .map((_, k) => (
+              <i key={k} className="dash" />
+            ))}
+        </>
       );
     return <span>{lines[i]?.text ? <Words line={lines[i]} /> : i === now && "♪"}</span>;
   };

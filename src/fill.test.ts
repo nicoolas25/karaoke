@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { pack, spell, spoken, sungAfter } from "./fill";
+import { spell, spoken, sungAfter } from "./fill";
 
 /** Un mot toutes les demi-secondes. */
 const heard = (text: string) => text.split(" ").map((w, i) => ({ text: ` ${w}`, t: i / 2 }));
@@ -10,7 +10,8 @@ test("assemble les morceaux en mots", () => {
   const pieces = [" Bon", "jour", ".", " l’", "ami"].map((text, t) => ({ text, t }));
   expect(spoken(pieces)).toEqual([
     { text: "Bonjour.", t: 0 },
-    { text: "l’ami", t: 3 },
+    { text: "l’", t: 3 },
+    { text: "ami", t: 3 },
   ]);
 });
 
@@ -28,12 +29,18 @@ test("un mot répété de part et d'autre du trou est gardé", () => {
 });
 
 test("garde le bon nombre de mots, sans corriger une erreur", () => {
-  expect(pack(["je", "voulais", "de", "la", "pluie"], ["j'voulais", "d'la", "neige"])).toEqual([
-    "j'voulais",
-    "d'la",
+  expect(spell(["je", "voulais", "de", "la", "pluie"], ["j'", "voulais", "d'", "la", "neige"])).toEqual([
+    "j'",
+    "voulais",
+    "d'",
+    "la",
     "pluie",
   ]);
-  expect(pack(["un", "deux", "trois"], ["quatre", "cinq"])).toEqual(["un", "deux"]);
+  expect(spell(["un", "deux", "trois"], ["quatre", "cinq"])).toEqual(["un", "deux"]);
+});
+
+test("une élision entendue compte pour un mot", () => {
+  expect(after("le chat dort sur la table l'ami s'amuse", 3)).toEqual(["l'", "ami", "s'", "amuse"]);
 });
 
 test("reprend l'orthographe des paroles si le mot se prononce pareil", () => {

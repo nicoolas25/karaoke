@@ -3,7 +3,7 @@ import type { Aim } from "./history";
 import { pace, sungLength, syllables } from "./rhythm";
 import { RULES, type Rules } from "./rules";
 import { analyse, isFiller, type Kind } from "./structure";
-import { normalize, toWords, type Line } from "./text";
+import { isElision, joinWords, locateWords, normalize, sameWord, toChunks, toWords, type Line } from "./text";
 
 export type Gap = {
   /** Ligne où commence le passage à deviner, et nombre de mots chantés avant lui dans cette ligne. */
@@ -77,9 +77,14 @@ export function candidates(
   const words = lines.flatMap((l, line) =>
     toWords(l.text).map((text, from) => ({ text, key: normalize(text), line, from })),
   );
-  const keys = words.map((w) => w.key);
+  // Pour les mots déjà chantés, « c'est » ne fait qu'un : sinon, tous les « c'est » se ressembleraient.
+  const keys = lines.flatMap((l) => toChunks(l.text).map(normalize));
+  let rank = -1;
+  const chunkOf = words.map((_, i) => (isElision(words[i - 1]?.text ?? "") ? rank : ++rank));
   const intro = new Set([...new Set(words.map((w) => w.line))].slice(0, rules.skipped));
   const favoured = rules.askedShare > 0;
+  // Sans espaces : les passages déjà enregistrés comptaient les mots autrement.
+  const wanted = new Set(asked.map((a) => a.replaceAll(" ", "")));
 
   // Où chaque paire de mots voisins est chantée pour la première fois.
   const first = new Map<string, number>();
@@ -88,7 +93,9 @@ export function candidates(
     if (!first.has(pair)) first.set(pair, i);
   });
   /** Part des mots déjà chantés plus tôt. Un mot compte s'il l'a été à côté du même voisin. */
-  const heardShare = (start: number, count: number) => {
+  const heardShare = (from: number, to: number) => {
+    const start = chunkOf[from];
+    const count = chunkOf[to] - start + 1;
     if (count === 1) return keys.indexOf(keys[start]) === start ? 0 : 1;
     const heard = Array.from(
       { length: count - 1 },
@@ -104,14 +111,16 @@ export function candidates(
   const consider = (start: number, count: number): Candidate[] => {
     const w = words[start];
     const end = words[start + count - 1];
-    if (!end || intro.has(w.line) || (!rules.replay && played.has(end.line))) return [];
+    // Comme dans l'émission, jamais de coupure juste après une apostrophe.
+    if (!end || isElision(words[start - 1]?.text ?? "") || intro.has(w.line) || (!rules.replay && played.has(end.line)))
+      return [];
     if (passage !== "tous" && kinds[w.line] !== passage) return [];
-    const heard = heardShare(start, count);
+    const heard = heardShare(start, start + count - 1);
     if (heard && rules.heard < 100 && heard >= rules.heard / 100) return [];
     const chosen = words.slice(start, start + count);
     if (!rules.fillers && isFiller(chosen.map((c) => c.text))) return [];
 
-    const known = asked.includes(chosen.map((c) => c.key).join(" "));
+    const known = wanted.has(chosen.map((c) => c.key).join(""));
     const atEnd = words[start + count]?.line !== end.line;
     const free = known && favoured;
     if (!free && (count !== size || (rules.lineEnd && !atEnd) || (rules.lineStart && w.from > 0))) return [];
@@ -165,10 +174,13 @@ export function pickGap(
   return gapAt(lines, pick, pick.known, explain(pick, pick.weight / total));
 }
 
+/** Début d'une ligne, avant son mot `from`. */
+export const startOf = (text: string, from: number) => text.slice(0, locateWords(text)[from]?.at).trim();
+
 type Place = Pick<Candidate, "line" | "from" | "last" | "words">;
 
 function gapAt(lines: Line[], { line, from, last, words }: Place, asked: boolean, why: string): Gap {
-  const part = syllables(toWords(lines[line].text).slice(0, from).join(" ")) / syllables(lines[line].text);
+  const part = syllables(startOf(lines[line].text, from)) / syllables(lines[line].text);
   const t = lines[line].t + sungLength(lines, line, pace(lines)) * part;
   return { line, from, words, spans: last - line + 1, t, asked, why };
 }
@@ -195,4 +207,14 @@ function explain(c: Candidate, chance: number): string {
 }
 
 export const check = (expected: string[], answer: string[]) =>
-  expected.map((w, i) => normalize(w) === normalize(answer[i] ?? ""));
+  expected.map((w, i) => !!answer[i] && sameWord(w, answer[i]));
+
+/** Mots d'une réponse. « samuser », écrit sans apostrophe, vaut « s'amuser » si c'est bien le mot attendu. */
+export function readAnswer(answer: string, expected: string[]): string[] {
+  const words = toWords(answer);
+  expected.forEach((w, i) => {
+    const next = expected[i + 1];
+    if (next && words[i] && isElision(w) && normalize(words[i]) === normalize(w + next)) words.splice(i, 1, w, next);
+  });
+  return words;
+}

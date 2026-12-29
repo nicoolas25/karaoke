@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { candidates, check, parseLrc, pickGap } from "./game";
+import { candidates, check, parseLrc, pickGap, readAnswer } from "./game";
 import { analyse, isFiller } from "./structure";
 import { cleanTitle } from "./lyrics";
 import { videoId } from "./youtube";
@@ -102,4 +102,22 @@ test("cleanTitle et videoId", () => {
   expect(videoId("https://youtu.be/abcdefghijk?si=x")).toBe("abcdefghijk");
   expect(videoId("https://m.youtube.com/watch?app=desktop&v=abcdefghijk")).toBe("abcdefghijk");
   expect(videoId("bonjour")).toBeNull();
+});
+
+test("la coupure compte les élisions, et ne tombe jamais juste après l'une d'elles", () => {
+  const lines = ["Le vent se lève", "Un berger", "Une rivière", "Demain tu t'amuses et tu ris", "Le soir"].map(
+    (text, i) => ({ t: i * 5, text }),
+  );
+  const found = (size: number) => candidates(lines, size, "Au hasard").filter((c) => c.line === 3 && c.last === 3);
+  expect(found(4)).toEqual([]);
+  expect(found(5)[0].words).toEqual(["t'", "amuses", "et", "tu", "ris"]);
+  // Passage de l'émission enregistré avec l'ancien compte des mots.
+  expect(candidates(lines, 5, "Au hasard", "tous", { asked: ["tamuses et tu ris"] }).some((c) => c.known)).toBe(true);
+});
+
+test("une réponse sans apostrophe reste acceptée", () => {
+  const expected = ["je", "m'", "amuse"];
+  for (const answer of ["je m'amuse", "je mamuse", "Je m amuse", "je me amuse"])
+    expect(check(expected, readAnswer(answer, expected))).toEqual([true, true, true]);
+  expect(readAnswer("je tamuse", expected)).toEqual(["je", "tamuse"]);
 });

@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Karaoke, Words } from "./Bars";
-import { pack, spell, spoken, sungAfter } from "./fill";
-import { check, type Gap } from "./game";
+import { spell, spoken, sungAfter } from "./fill";
+import { check, readAnswer, startOf, type Gap } from "./game";
 import { CloseIcon, HintIcon, LockIcon, OkIcon, PlayIcon, SingIcon } from "./icons";
 import type { Ear } from "./listen";
 import { free, openMic } from "./recorder";
 import { pace, syllables } from "./rhythm";
 import type { Song } from "./songs";
-import { toWords } from "./text";
+import { joinWords, locateWords, toWords } from "./text";
 import type { useYouTube } from "./youtube";
 
 export type Answer = { marks: boolean[]; won: boolean; hint: boolean };
@@ -126,21 +126,21 @@ export function Cut(props: Props) {
   }, [phase, yt.playing, time, cut]);
 
   // Début, déjà chanté, de la ligne coupée.
-  const before = toWords(lines[gap.line].text).slice(0, gap.from).join(" ");
+  const before = startOf(lines[gap.line].text, gap.from);
   // Seul le nombre de mots attendu compte ici, et leur orthographe quand ils se prononcent pareil.
   const sung = useMemo(() => {
     if (stopAt === null || !ear) return [];
     const known = [...lines.slice(Math.max(0, gap.line - 3), gap.line).map((l) => l.text), before].flatMap(toWords);
-    return spell(pack(sungAfter(known, spoken(ear.pieces), stopAt), gap.words), gap.words);
+    return spell(sungAfter(known, spoken(ear.pieces), stopAt), gap.words);
   }, [ear?.pieces, stopAt]);
   useEffect(() => {
-    if (auto) setAnswer(sung.join(" "));
+    if (auto) setAnswer(joinWords(sung));
   }, [sung, auto]);
   const full = sung.length === gap.words.length;
   useEffect(() => {
     if (!hearing) return;
     // Tous les mots y sont : le dernier a encore le temps de se finir. Sinon, on attend un peu plus que la durée chantée.
-    const wait = full ? 1.5 : syllables(gap.words.join(" ")) * pace(lines) * 1.5 + 5;
+    const wait = full ? 1.5 : syllables(joinWords(gap.words)) * pace(lines) * 1.5 + 5;
     const timer = setTimeout(stopHearing, wait * 1000);
     return () => clearTimeout(timer);
   }, [hearing, full]);
@@ -148,14 +148,14 @@ export function Cut(props: Props) {
   const input = useRef<HTMLInputElement>(null);
   /** Toucher un mot le sélectionne dans la réponse, pour le corriger. */
   const select = (e: MouseEvent, i: number) => {
-    const word = [...answer.matchAll(/\S+/g)][i];
+    const word = locateWords(answer)[i];
     if (!word || !input.current) return;
     e.preventDefault();
     input.current.focus();
-    input.current.setSelectionRange(word.index, word.index + word[0].length);
+    input.current.setSelectionRange(word.at, word.at + word.text.length);
   };
 
-  const typed = toWords(answer);
+  const typed = readAnswer(answer, gap.words);
   const marks = verdict === undefined ? check(gap.words, typed) : gap.words.map(() => verdict);
   const result = { marks, won: marks.every(Boolean), hint };
   const { won } = result;
@@ -310,7 +310,7 @@ export function Cut(props: Props) {
   const visible = lines.slice(0, gap.line);
   if (before) {
     // Une différence à cheval sur la coupure dévoilerait la suite.
-    const versions = lines[gap.line].versions?.filter((v) => v.from + v.count <= gap.from);
+    const versions = lines[gap.line].versions?.filter((v) => v.from + v.count <= before.split(/\s+/).length);
     visible.push({ ...lines[gap.line], text: before, versions });
   }
   return (

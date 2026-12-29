@@ -6,7 +6,7 @@ import { LEVELS } from "./points";
 import type { Rules } from "./rules";
 import { keyOf } from "./songs";
 import { isFiller } from "./structure";
-import { normalize, toWords, type Line } from "./text";
+import { isElision, normalize, toWords, type Line } from "./text";
 
 /** Paliers de la finale. */
 export const FINAL = [
@@ -381,7 +381,9 @@ export function sameHoles(lines: Line[], open = 0, shifted = false): Hole[] {
   });
   return sung.flatMap(({ line, words }, i) => {
     if (line < open || i % 2 === (shifted ? 1 : 0) || isFiller(words)) return [];
-    const count = Math.min(words.length, 2 + Math.floor((6 * i) / sung.length));
+    const wanted = Math.min(words.length, 2 + Math.floor((6 * i) / sung.length));
+    // Jamais de trou juste après une apostrophe.
+    const count = wanted + (isElision(words[words.length - wanted - 1] ?? "") ? 1 : 0);
     return [{ line, from: words.length - count, words: words.slice(-count) }];
   });
 }

@@ -43,5 +43,5 @@ test("lit les passages demandés, sauf la même chanson", () => {
 *La lune (05/06/2023)
 ==Vidéos==
 * x y (05/06/2023)`;
-  expect(parseAsked(page)).toEqual(["lete sur le toit", "la lune"]);
+  expect(parseAsked(page)).toEqual(["l ete sur le toit", "la lune"]);
 });

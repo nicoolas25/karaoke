@@ -1,6 +1,6 @@
-import { normalize, toWords, type Line } from "./text.ts";
+import { normalize, toChunks, type Line } from "./text.ts";
 
-/** Mots chantés, mots sans les lignes répétées, et débit en mots par minute. */
+/** Mots entre deux espaces (« s'amuser » en fait un, comme dans data/stats.json) : mots chantés, mots sans les lignes répétées, et débit en mots par minute. */
 export type Stats = [words: number, fresh: number, speed: number];
 
 /** Mesure une chanson ; null si les paroles sont trop courtes pour en juger. */
@@ -10,7 +10,7 @@ export function measure(lines: Line[]): Stats | null {
   let total = 0;
   let fresh = 0;
   lines.forEach(({ t, text }, i) => {
-    const words = toWords(text).map(normalize);
+    const words = toChunks(text).map(normalize);
     const key = words.join(" ");
     total += words.length;
     if (!heard.has(key)) fresh += words.length;

@@ -8,6 +8,7 @@ import { WithFill, type Fill } from "./FillOption";
 import { FindVideo } from "./FindVideo";
 import { Game } from "./Game";
 import { Catalogue } from "./Catalogue";
+import { refresh } from "./aim";
 import {
   addPlay,
   counted,
@@ -112,7 +113,8 @@ export function App() {
   const notePlay = (play: Play) => {
     // Demande au navigateur de ne pas effacer nos données de lui-même ; il peut refuser.
     navigator.storage?.persist?.().catch(() => {});
-    changePlays(addPlay(plays, play, demo));
+    const lines = songs.find((s) => keyOf(s) === play.song)?.lines ?? [];
+    changePlays(addPlay(lines.length ? refresh(plays, play.song, lines) : plays, play, demo));
   };
   // Une chanson dont on change la vidéo remplace l'ancienne et garde son record.
   const save = (song: Song) => {
