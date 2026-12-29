@@ -226,7 +226,6 @@ export function Game({
       title={({ won, hint }) =>
         won ? `Bravo, ${hint ? points / 2 : points} points !` : "Ce n'étaient pas les bonnes paroles."
       }
-      why={`Pourquoi ici ? ${gap.why[0].toUpperCase() + gap.why.slice(1)}`}
     >
       <button className={onNext ? "" : "main"} onClick={start}>
         <RetryIcon /> Rejouer

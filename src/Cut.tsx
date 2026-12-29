@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode }
 import { Karaoke, Words } from "./Bars";
 import { spell, spoken, sungAfter } from "./fill";
 import { check, initial, isInitial, readAnswer, startOf, withInitials, type Gap } from "./game";
-import { CloseIcon, HintIcon, LockIcon, OkIcon, PlayIcon, SingIcon } from "./icons";
+import { CloseIcon, HintIcon, LockIcon, NextIcon, OkIcon, PlayIcon, SingIcon } from "./icons";
 import type { Ear } from "./listen";
 import { free, openMic } from "./recorder";
 import { pace, syllables } from "./rhythm";
 import type { Song } from "./songs";
 import { joinWords, toWords } from "./text";
+import { verdictAt } from "./verdict";
 import type { useYouTube } from "./youtube";
 
 export type Answer = { marks: boolean[]; won: boolean; hint: boolean };
@@ -38,11 +39,16 @@ type Props = {
 
 /** L'écoute commence un peu avant la coupure : les paroles connues servent de repère. */
 const WARMUP = 8;
+/** Réponse bloquée, la chanson reprend un peu avant la coupure. */
+const REWIND = 4;
 
-/** Une coupure : la chanson joue, s'arrête, et on donne les mots manquants. */
+/**
+ * Une coupure : la chanson joue, s'arrête, et on donne les mots manquants. Une fois la réponse bloquée,
+ * la chanson reprend, juste ou faux : c'est le chanteur qui donne la réponse, puis vient le verdict.
+ */
 export function Cut(props: Props) {
   const { song, yt, gap, from, lead, points, hintLabel, singer, tv, ear, onResult, title, why, children } = props;
-  const [phase, setPhase] = useState<"sing" | "guess" | "judge" | "result">("sing");
+  const [phase, setPhase] = useState<"sing" | "guess" | "judge" | "reveal" | "result">("sing");
   const [answer, setAnswer] = useState("");
   const [hint, setHint] = useState(false);
   /** Mots écartés par les initiales, montrés au-dessus de leur case. */
@@ -128,6 +134,11 @@ export function Cut(props: Props) {
     }
   }, [phase, yt.playing, time, cut]);
 
+  const answered = verdictAt(lines, gap);
+  useEffect(() => {
+    if (phase === "reveal" && time >= answered) setPhase("result");
+  }, [phase, time]);
+
   // Début, déjà chanté, de la ligne coupée.
   const before = startOf(lines[gap.line].text, gap.from);
   // Seul le nombre de mots attendu compte ici, et leur orthographe quand ils se prononcent pareil.
@@ -194,56 +205,67 @@ export function Cut(props: Props) {
 
   if (phase !== "sing") {
     const done = phase === "result";
-    const listening = done && yt.playing;
+    const locked = phase === "reveal";
+    const listening = (done || locked) && yt.playing;
+    const hiddenFrom = (i: number) =>
+      done || i < gap.line || i >= gap.line + gap.spans ? undefined : i === gap.line ? gap.from : 0;
     const hidden = lines.slice(gap.line, gap.line + gap.spans);
     const onRecord = hidden.some((l) => l.lrc) && hidden.map((l) => l.lrc ?? l.text).join(" ");
     return (
       <section className="lyrics">
         {done && won && <Confetti />}
-        {listening ? (
-          <Karaoke lines={lines} time={time} />
-        ) : (
-          <div className="bars" ref={bars}>
+        {listening && <Karaoke lines={lines} time={time} hiddenFrom={hiddenFrom} />}
+        <div className="bars" ref={bars}>
+          {!listening && (
             <p className="bar">
               <span>
                 <Words line={lines.slice(0, gap.line).findLast((l) => l.text)} />
               </span>
             </p>
-            <label htmlFor="answer" className="bar sung" aria-label={`${gap.words.length} mots à trouver`}>
-              {before && <span className="before">{before}</span>}
-              {gap.words.map((w, i) => (
-                <span key={i} className="slot">
-                  {phase === "guess" && out[i] && (
-                    <button
-                      type="button"
-                      className="out"
-                      aria-label={`Effacer « ${out[i]} »`}
-                      onClick={() => setOut(({ [i]: _, ...rest }) => rest)}
-                    >
-                      {out[i]} <CloseIcon />
-                    </button>
-                  )}
-                  <span onClick={(e) => select(e, i)} className={`word ${done ? (marks[i] ? "good" : "bad") : ""}`}>
-                    {done || phase === "judge"
-                      ? w
-                      : texts[i] && !isInitial(texts[i])
-                        ? texts[i]
-                        : hint && <b className="initial">{initial(w)}</b>}
-                  </span>
+          )}
+          <label htmlFor="answer" className="bar sung" aria-label={`${gap.words.length} mots à trouver`}>
+            {before && <span className="before">{before}</span>}
+            {gap.words.map((w, i) => (
+              <span key={i} className="slot">
+                {phase === "guess" && out[i] && (
+                  <button
+                    type="button"
+                    className="out"
+                    aria-label={`Effacer « ${out[i]} »`}
+                    onClick={() => setOut(({ [i]: _, ...rest }) => rest)}
+                  >
+                    {out[i]} <CloseIcon />
+                  </button>
+                )}
+                <span onClick={(e) => select(e, i)} className={`word ${done ? (marks[i] ? "good" : "bad") : ""}`}>
+                  {done || phase === "judge"
+                    ? w
+                    : texts[i] && !isInitial(texts[i])
+                      ? texts[i]
+                      : hint && <b className="initial">{initial(w)}</b>}
                 </span>
-              ))}
-            </label>
-          </div>
-        )}
-        {done ? (
+              </span>
+            ))}
+          </label>
+        </div>
+        {locked ? (
+          <>
+            <h2 role="status">Réponse bloquée. Écoutez…</h2>
+            <div className="row">
+              <button onClick={() => setPhase("result")}>
+                <NextIcon /> Voir le verdict
+              </button>
+            </div>
+          </>
+        ) : done ? (
           <>
             <h2 role="status">{title(result)}</h2>
             {why && <p>{why}</p>}
             {onRecord && <p>Sur le disque : {onRecord}</p>}
             {!won && written > 0 && <p>Votre réponse : {answer}</p>}
             <div className="row">
-              <button onClick={() => playFrom(gap.t - 4)}>
-                <PlayIcon /> Écouter la suite
+              <button onClick={() => playFrom(gap.t - REWIND)}>
+                <PlayIcon /> Réécouter le passage
               </button>
               {children}
             </div>
@@ -266,7 +288,8 @@ export function Cut(props: Props) {
               e.preventDefault();
               stopHearing();
               setAuto(false);
-              setPhase("result");
+              setPhase("reveal");
+              playFrom(gap.t - REWIND);
               onResult(result);
             }}
           >
