@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { candidates, check, parseLrc, pickGap, readAnswer } from "./game";
+import { candidates, check, parseLrc, pickGap, readAnswer, withInitials } from "./game";
 import { analyse, isFiller } from "./structure";
 import { cleanTitle } from "./lyrics";
 import { videoId } from "./youtube";
@@ -115,9 +115,29 @@ test("la coupure compte les élisions, et ne tombe jamais juste après l'une d'e
   expect(candidates(lines, 5, "Au hasard", "tous", { asked: ["tamuses et tu ris"] }).some((c) => c.known)).toBe(true);
 });
 
+const texts = (answer: string, expected: string[]) => readAnswer(answer, expected).map((w) => w.text);
+
 test("une réponse sans apostrophe reste acceptée", () => {
   const expected = ["je", "m'", "amuse"];
   for (const answer of ["je m'amuse", "je mamuse", "Je m amuse", "je me amuse"])
-    expect(check(expected, readAnswer(answer, expected))).toEqual([true, true, true]);
-  expect(readAnswer("je tamuse", expected)).toEqual(["je", "tamuse"]);
+    expect(check(expected, texts(answer, expected))).toEqual([true, true, true]);
+  expect(texts("je tamuse", expected)).toEqual(["je", "tamuse"]);
+});
+
+test("les initiales gardent les bons mots et écartent les autres", () => {
+  const expected = ["sous", "la", "pluie", "du", "matin"];
+  const ask = (answer: string) => withInitials(answer.split(" "), expected);
+  expect(ask("sous la neige du matin")).toEqual({ kept: ["sous", "la", "p…", "du", "matin"], out: { 2: "neige" } });
+  // Un mot oublié, puis un mot en trop.
+  expect(ask("sous pluie du matin")).toEqual({ kept: ["sous", "l…", "pluie", "du", "matin"], out: {} });
+  expect(ask("sous toute la pluie du matin")).toEqual({ kept: expected, out: { 1: "toute" } });
+  expect(ask("avec")).toEqual({ kept: [], out: { 0: "avec" } });
+  expect(ask("un vent froid")).toEqual({ kept: [], out: { 0: "un", 1: "vent", 2: "froid" } });
+  expect(withInitials([], expected)).toEqual({ kept: [], out: {} });
+});
+
+test("une initiale n'est pas une réponse, et s'efface devant le mot écrit", () => {
+  const expected = ["il", "s'", "amuse", "bien"];
+  expect(check(expected, ["il", "s…", "a…", "bien"])).toEqual([true, false, false, true]);
+  expect(texts("il s'amuse a… bien", expected)).toEqual(expected);
 });

@@ -207,14 +207,68 @@ function explain(c: Candidate, chance: number): string {
 }
 
 export const check = (expected: string[], answer: string[]) =>
-  expected.map((w, i) => !!answer[i] && sameWord(w, answer[i]));
+  expected.map((w, i) => !!answer[i] && !isInitial(answer[i]) && sameWord(w, answer[i]));
 
-/** Mots d'une réponse. « samuser », écrit sans apostrophe, vaut « s'amuser » si c'est bien le mot attendu. */
-export function readAnswer(answer: string, expected: string[]): string[] {
-  const words = toWords(answer);
+/** Mots d'une réponse et leur place dans le texte. */
+export function readAnswer(answer: string, expected: string[]) {
+  const words = locateWords(answer).map(({ text, at }) => ({ text, at, end: at + text.length }));
+  // « samuser », écrit sans apostrophe, vaut « s'amuser » si c'est bien le mot attendu.
   expected.forEach((w, i) => {
     const next = expected[i + 1];
-    if (next && words[i] && isElision(w) && normalize(words[i]) === normalize(w + next)) words.splice(i, 1, w, next);
+    if (!next || !words[i] || !isElision(w) || normalize(words[i].text) !== normalize(w + next)) return;
+    const { at, end } = words[i];
+    words.splice(i, 1, { text: w, at, end: at + 1 }, { text: next, at: at + 1, end });
   });
+  // Un mot de trop : il a été écrit devant une initiale, sans la remplacer.
+  while (words.length > expected.length && words.some((w) => isInitial(w.text)))
+    words.splice(
+      words.findIndex((w) => isInitial(w.text)),
+      1,
+    );
   return words;
+}
+
+export const initial = (word: string) => `${normalize(word)[0]}…`;
+/** Initiale mise à la place d'un mot, comme « s… ». */
+export const isInitial = (word: string) => /^[a-z0-9]…$/.test(word);
+
+/**
+ * Compare une réponse aux initiales : un mot dont l'initiale va reste, même décalé par un mot en trop ou oublié ;
+ * les autres sont écartés (`out`, par case) et laissent la place à l'initiale.
+ * Après le dernier mot gardé, rien n'est écrit : l'écran montre les initiales.
+ */
+export function withInitials(answer: string[], expected: string[]): { kept: string[]; out: Record<number, string> } {
+  const words = answer.filter((w) => !isInitial(w));
+  // Le plus de mots gardés, au plus près de leur place. `slots` : mot choisi pour chaque case.
+  type Best = { score: number; slots: (number | undefined)[] };
+  let row: Best[] = Array.from({ length: words.length + 1 }, () => ({ score: 0, slots: [] }));
+  expected.forEach((w, i) => {
+    const next: Best[] = [{ score: 0, slots: [...row[0].slots, undefined] }];
+    words.forEach((word, k) => {
+      const options = [{ score: row[k + 1].score, slots: [...row[k + 1].slots, undefined] }];
+      if (initial(word) === initial(w))
+        options.unshift({ score: row[k].score + 1 - Math.abs(i - k) / 100, slots: [...row[k].slots, k] });
+      // Même nombre de cases que les autres choix, sans ce mot.
+      options.push(next[k]);
+      next.push(options.reduce((a, b) => (b.score > a.score ? b : a)));
+    });
+    row = next;
+  });
+  const { slots } = row.at(-1)!;
+
+  const out: Record<number, string> = {};
+  words.forEach((word, k) => {
+    if (slots.includes(k)) return;
+    // Entre les mots gardés qui l'entourent : la case libre la plus proche, sinon celle du mot suivant.
+    const after = slots.findLastIndex((s) => s !== undefined && s < k) + 1;
+    const next = slots.findIndex((s) => s !== undefined && s > k);
+    const until = next < 0 ? expected.length : next;
+    const free = expected.map((_, i) => i).filter((i) => i >= after && i < until && !(i in out));
+    const slot = free.length
+      ? free.reduce((a, b) => (Math.abs(b - k) < Math.abs(a - k) ? b : a))
+      : Math.min(until, expected.length - 1);
+    out[slot] = slot in out ? joinWords([out[slot], word]) : word;
+  });
+  const size = slots.findLastIndex((s) => s !== undefined) + 1;
+  return { kept: slots.slice(0, size).map((s, i) => (s === undefined ? initial(expected[i]) : words[s])), out };
 }

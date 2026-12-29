@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Karaoke, Words } from "./Bars";
 import { spell, spoken, sungAfter } from "./fill";
-import { check, readAnswer, startOf, type Gap } from "./game";
+import { check, initial, isInitial, readAnswer, startOf, withInitials, type Gap } from "./game";
 import { CloseIcon, HintIcon, LockIcon, OkIcon, PlayIcon, SingIcon } from "./icons";
 import type { Ear } from "./listen";
 import { free, openMic } from "./recorder";
 import { pace, syllables } from "./rhythm";
 import type { Song } from "./songs";
-import { joinWords, locateWords, toWords } from "./text";
+import { joinWords, toWords } from "./text";
 import type { useYouTube } from "./youtube";
 
 export type Answer = { marks: boolean[]; won: boolean; hint: boolean };
@@ -45,6 +45,8 @@ export function Cut(props: Props) {
   const [phase, setPhase] = useState<"sing" | "guess" | "judge" | "result">("sing");
   const [answer, setAnswer] = useState("");
   const [hint, setHint] = useState(false);
+  /** Mots écartés par les initiales, montrés au-dessus de leur case. */
+  const [out, setOut] = useState<Record<number, string>>({});
   /** Verdict des autres joueurs, pour une réponse à voix haute. */
   const [verdict, setVerdict] = useState<boolean>();
   // Après un retour en arrière, YouTube renvoie un instant l'ancienne position.
@@ -104,6 +106,7 @@ export function Cut(props: Props) {
   const singAgain = async () => {
     if (!(await open()) || !mic.current || !ear) return;
     setAnswer("");
+    setOut({});
     void ear.start(mic.current);
     listenFrom(0);
   };
@@ -134,7 +137,8 @@ export function Cut(props: Props) {
     return spell(sungAfter(known, spoken(ear.pieces), stopAt), gap.words);
   }, [ear?.pieces, stopAt]);
   useEffect(() => {
-    if (auto) setAnswer(joinWords(sung));
+    if (auto && hint) correct(sung);
+    else if (auto) setAnswer(joinWords(sung));
   }, [sung, auto]);
   const full = sung.length === gap.words.length;
   useEffect(() => {
@@ -146,17 +150,40 @@ export function Cut(props: Props) {
   }, [hearing, full]);
   const reading = stopAt !== null && !hearing && !ear?.over;
   const input = useRef<HTMLInputElement>(null);
+  const keyboard = !tv || matchMedia("(pointer: fine)").matches;
   /** Toucher un mot le sélectionne dans la réponse, pour le corriger. */
   const select = (e: MouseEvent, i: number) => {
-    const word = locateWords(answer)[i];
+    const word = typed[i];
     if (!word || !input.current) return;
     e.preventDefault();
     input.current.focus();
-    input.current.setSelectionRange(word.at, word.at + word.text.length);
+    input.current.setSelectionRange(word.at, word.end);
   };
 
   const typed = readAnswer(answer, gap.words);
-  const marks = verdict === undefined ? check(gap.words, typed) : gap.words.map(() => verdict);
+  const texts = typed.map((w) => w.text);
+  const written = texts.filter((w) => !isInitial(w)).length;
+  /** Les initiales prennent la place des mots qui ne vont pas. */
+  function correct(words: string[]) {
+    const { kept, out } = withInitials(words, gap.words);
+    setAnswer(joinWords(kept));
+    setOut(out);
+  }
+  // Prêt à écrire à la place de la première initiale.
+  useEffect(() => {
+    if (!hint || auto || !keyboard) return;
+    const hole = typed.find((w) => isInitial(w.text));
+    input.current?.focus();
+    input.current?.setSelectionRange(hole?.at ?? answer.length, hole?.end ?? answer.length);
+  }, [hint]);
+  const write = (text: string) => {
+    const next = readAnswer(text, gap.words);
+    // Un nouveau mot dans la case : celui qui en avait été écarté n'a plus d'intérêt.
+    const replaced = (i: number) => next[i] && !isInitial(next[i].text) && next[i].text !== texts[i];
+    setOut(Object.fromEntries(Object.entries(out).filter(([i]) => !replaced(Number(i)))));
+    setAnswer(text);
+  };
+  const marks = verdict === undefined ? check(gap.words, texts) : gap.words.map(() => verdict);
   const result = { marks, won: marks.every(Boolean), hint };
   const { won } = result;
   const judge = (right: boolean) => {
@@ -185,12 +212,24 @@ export function Cut(props: Props) {
             <label htmlFor="answer" className="bar sung" aria-label={`${gap.words.length} mots à trouver`}>
               {before && <span className="before">{before}</span>}
               {gap.words.map((w, i) => (
-                <span
-                  key={i}
-                  onClick={(e) => select(e, i)}
-                  className={`word ${done ? (marks[i] ? "good" : "bad") : ""}`}
-                >
-                  {done || phase === "judge" ? w : (typed[i] ?? (hint ? w.match(/[\p{L}\p{N}]/u)![0] : ""))}
+                <span key={i} className="slot">
+                  {phase === "guess" && out[i] && (
+                    <button
+                      type="button"
+                      className="out"
+                      aria-label={`Effacer « ${out[i]} »`}
+                      onClick={() => setOut(({ [i]: _, ...rest }) => rest)}
+                    >
+                      {out[i]} <CloseIcon />
+                    </button>
+                  )}
+                  <span onClick={(e) => select(e, i)} className={`word ${done ? (marks[i] ? "good" : "bad") : ""}`}>
+                    {done || phase === "judge"
+                      ? w
+                      : texts[i] && !isInitial(texts[i])
+                        ? texts[i]
+                        : hint && <b className="initial">{initial(w)}</b>}
+                  </span>
                 </span>
               ))}
             </label>
@@ -201,7 +240,7 @@ export function Cut(props: Props) {
             <h2 role="status">{title(result)}</h2>
             {why && <p>{why}</p>}
             {onRecord && <p>Sur le disque : {onRecord}</p>}
-            {!won && typed.length > 0 && <p>Votre réponse : {answer}</p>}
+            {!won && written > 0 && <p>Votre réponse : {answer}</p>}
             <div className="row">
               <button onClick={() => playFrom(gap.t - 4)}>
                 <PlayIcon /> Écouter la suite
@@ -237,7 +276,7 @@ export function Cut(props: Props) {
               aria-label="Vos paroles"
               placeholder={hearing ? "Chantez, je vous écoute…" : "À vous…"}
               // En plein écran sur un téléphone, le clavier cacherait les paroles : il ne s'ouvre qu'au toucher.
-              autoFocus={!hearing && (!tv || matchMedia("(pointer: fine)").matches)}
+              autoFocus={!hearing && keyboard}
               // Clavier ouvert : garder les bandeaux et la saisie à l'écran.
               onFocus={() => setTimeout(() => bars.current?.scrollIntoView({ behavior: "smooth" }), 300)}
               autoComplete="off"
@@ -247,11 +286,11 @@ export function Cut(props: Props) {
               onChange={(e) => {
                 stopHearing();
                 setAuto(false);
-                setAnswer(e.target.value);
+                write(e.target.value);
               }}
             />
             <p className={typed.length > gap.words.length ? "error" : ""}>
-              {typed.length} mots sur {gap.words.length}
+              {written} mots sur {gap.words.length}
             </p>
             {hearing && (
               <p className="recording">{singer ? `J'écoute ${singer}. Silence, les autres !` : "Je vous écoute"}</p>
@@ -267,7 +306,14 @@ export function Cut(props: Props) {
             )}
             <div className="row">
               {props.hint && (
-                <button type="button" disabled={hint} onClick={() => setHint(true)}>
+                <button
+                  type="button"
+                  disabled={hint}
+                  onClick={() => {
+                    setHint(true);
+                    correct(texts);
+                  }}
+                >
                   <HintIcon /> {hintLabel ?? "Initiales (points ÷ 2)"}
                 </button>
               )}

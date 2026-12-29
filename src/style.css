@@ -114,6 +114,11 @@ button:disabled { opacity: 0.5; cursor: default; }
 .sung { display: block; color: var(--sung); cursor: text; }
 .word { display: inline-block; min-width: 38px; height: 1.2em; margin: 2px 4px; border-bottom: 3px solid var(--sung); vertical-align: bottom; animation: appear 0.35s backwards; }
 @keyframes appear { from { transform: scaleX(0); opacity: 0; } }
+.initial { color: var(--good); font-family: system-ui, sans-serif; font-weight: 800; }
+.slot { display: inline-flex; flex-direction: column; align-items: center; justify-content: flex-end; vertical-align: bottom; }
+.bar:has(.out) { align-items: flex-end; }
+.out .lucide { color: inherit; }
+.out { width: auto; min-height: 0; margin: 2px 2px 4px; padding: 4px 10px; gap: 4px; border: 2px solid var(--bad); border-radius: 99px; background: #4a0a1ee6; color: #ffb3bd; font-size: 0.75em; line-height: 1.2; }
 .word.good { color: var(--good); border-color: var(--good); }
 .word.bad { color: var(--bad); border-color: var(--bad); }
 
