@@ -44,6 +44,7 @@ import { DisplayPage } from "./DisplayPage";
 import { BackIcon, DrawIcon, MatchIcon, ReviewIcon, SaveIcon, VideoIcon } from "./icons";
 import { aimText, FILTERS, SETTINGS, type Settings, type Step } from "./url";
 import { withShowLyrics } from "./wiki";
+import { VideoTrouble } from "./VideoTrouble";
 import { useYouTube } from "./youtube";
 
 export function App() {
@@ -517,7 +518,7 @@ function SongScreen({
         {demo && <span className="demo">Démo : ne compte pas</span>}
       </nav>
       <div className="player" ref={yt.host} />
-      {yt.error && <p className="error">{yt.error}</p>}
+      <VideoTrouble yt={yt} />
       {mended && (
         <p role="status">
           Le minutage des paroles était faux : elles viennent d'être remplacées par une autre version.

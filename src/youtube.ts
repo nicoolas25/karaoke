@@ -63,6 +63,9 @@ const errorMessage = (code: number) =>
       ? "YouTube refuse la lecture : la page doit être ouverte depuis un site web, pas comme fichier."
       : `YouTube ne peut pas lire cette vidéo (erreur ${code}).`;
 
+/** Sans lecture au bout de ce délai (secondes), on propose de recharger la vidéo. */
+const PATIENCE = 8;
+
 /** Lecteur YouTube ; `time` est rafraîchi en continu pendant la lecture. */
 export function useYouTube(id: string) {
   const host = useRef<HTMLDivElement>(null);
@@ -71,6 +74,11 @@ export function useYouTube(id: string) {
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [error, setError] = useState("");
+  /** Lecture demandée, mais rien ne vient. */
+  const [stuck, setStuck] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  /** Où reprendre après un rechargement. */
+  const target = useRef<number | null>(null);
   const [info, setInfo] = useState({ title: "", author: "", duration: 0 });
 
   useEffect(() => {
@@ -82,7 +90,17 @@ export function useYouTube(id: string) {
       const { title = "", author = "" } = player.current?.getVideoData?.() ?? {};
       setInfo({ title, author, duration: player.current?.getDuration() ?? 0 });
     };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const settle = () => {
+      clearTimeout(timer);
+      setStuck(false);
+    };
+    const wait = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => setStuck(true), PATIENCE * 1000);
+    };
     host.current!.append(el);
+    wait();
     loadApi()
       .then((YT) => {
         if (!alive) return;
@@ -93,28 +111,63 @@ export function useYouTube(id: string) {
             onReady: () => {
               if (!alive) return;
               // Avant onReady, le lecteur n'a pas encore ses méthodes.
+              const { playVideo, pauseVideo, seekTo } = created!;
+              created!.playVideo = () => {
+                wait();
+                playVideo.call(created);
+              };
+              created!.pauseVideo = () => {
+                settle();
+                pauseVideo.call(created);
+              };
+              created!.seekTo = (seconds, ahead) => {
+                target.current = seconds;
+                seekTo.call(created, seconds, ahead);
+              };
               player.current = created!;
+              settle();
               readInfo();
               setReady(true);
+              // Vidéo rechargée : on reprend où la lecture était demandée.
+              if (attempt) {
+                if (target.current !== null) created!.seekTo(target.current, true);
+                created!.playVideo();
+              }
             },
             onStateChange: (e: { data: number }) => {
               if (!alive) return;
               readInfo();
               setPlaying(e.data === 1);
+              if (e.data === 3) wait();
+              else if (e.data !== -1) settle();
             },
-            onError: (e: { data: number }) => alive && setError(errorMessage(e.data)),
-            onAutoplayBlocked: () => alive && setError("Touchez la vidéo pour lancer la musique."),
+            onError: (e: { data: number }) => {
+              if (!alive) return;
+              settle();
+              setError(errorMessage(e.data));
+            },
+            onAutoplayBlocked: () => {
+              if (!alive) return;
+              settle();
+              setError("Touchez la vidéo pour lancer la musique.");
+            },
           },
         });
       })
-      .catch((e) => alive && setError(e.message));
+      .catch((e) => {
+        if (!alive) return;
+        clearTimeout(timer);
+        setError(e.message);
+        setStuck(true);
+      });
     return () => {
       alive = false;
+      clearTimeout(timer);
       created?.destroy?.();
       player.current = null;
       host.current?.replaceChildren();
     };
-  }, [id]);
+  }, [id, attempt]);
 
   useEffect(() => {
     if (!playing) return;
@@ -123,5 +176,14 @@ export function useYouTube(id: string) {
     return () => clearInterval(timer);
   }, [playing]);
 
-  return { host, player, ready, playing, time, error, info };
+  const reload = () => {
+    // Le script de YouTube n'est peut-être jamais arrivé.
+    if (!window.YT?.Player) api = undefined;
+    if (time) target.current = time;
+    setError("");
+    setStuck(false);
+    setPlaying(false);
+    setAttempt(attempt + 1);
+  };
+  return { host, player, ready, playing, time, error, stuck, reload, info };
 }

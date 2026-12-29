@@ -35,6 +35,7 @@ import { toWords } from "./text";
 import { sameLine } from "./wiki";
 import { euros } from "./points";
 import { WholeSong } from "./WholeSong";
+import { VideoTrouble } from "./VideoTrouble";
 import { useYouTube } from "./youtube";
 
 type Props = {
@@ -161,7 +162,7 @@ function Singing(props: SingingProps) {
         {demo && start.me !== undefined && <span className="demo">Démo : ne compte pas</span>}
       </nav>
       <div className="player" ref={yt.host} />
-      {yt.error && <p className="error">{yt.error}</p>}
+      <VideoTrouble yt={yt} />
       {song && yt.ready ? (
         step === "sing" ? (
           <>

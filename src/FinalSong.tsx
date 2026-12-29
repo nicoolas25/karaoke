@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { aimAt } from "./aim";
 import { Cut, type Answer } from "./Cut";
 import { reviewGap, type Gap } from "./game";
@@ -18,22 +18,19 @@ type Props = {
   short: boolean;
   tv: boolean;
   ear?: Ear;
-  /** Premier essai d'un palier ; les suivants ne comptent pas. */
   onResult: (gap: Gap, answer: Answer) => void;
   onBack: () => void;
 };
 
-/** La finale, seul : des passages de plus en plus longs dans la même chanson. Une erreur se retente. */
+/** La finale, seul : des passages de plus en plus longs dans la même chanson, jusqu'à la première erreur. */
 export function FinalSong({ song, yt, rules, short, tv, ear, onResult, onBack }: Props) {
   const { lines, offset } = song;
   const [aims, setAims] = useState(() => finalAims(lines, rules));
   const [level, setLevel] = useState(0);
   const [won, setWon] = useState(false);
   const [hint, setHint] = useState(false);
-  /** Change à chaque essai ; `retried` : ce palier a déjà été tenté. */
+  /** Change à chaque palier et à chaque nouvelle finale. */
   const [round, setRound] = useState(0);
-  const [retried, setRetried] = useState(false);
-  const failed = useRef(false);
 
   const gap = aims[level] && reviewGap(lines, aims[level]);
   if (!gap) return <p className="error">Cette chanson n'a pas assez de paroles pour une finale.</p>;
@@ -43,16 +40,14 @@ export function FinalSong({ song, yt, rules, short, tv, ear, onResult, onBack }:
   const { gain } = FINAL[level];
   const over = level === aims.length - 1;
 
-  const go = (next: number, again = false) => {
+  const go = (next: number) => {
     setLevel(next);
-    setRetried(again);
     setWon(false);
     setRound(round + 1);
   };
   const restart = () => {
     setAims(finalAims(lines, rules));
     setHint(false);
-    failed.current = false;
     go(0);
   };
   return (
@@ -61,7 +56,7 @@ export function FinalSong({ song, yt, rules, short, tv, ear, onResult, onBack }:
       song={song}
       yt={yt}
       gap={gap}
-      from={short || retried ? Math.max(base, gap.t - rules.intro) : base}
+      from={short ? Math.max(base, gap.t - rules.intro) : base}
       lead={rules.lead}
       points={euros(gain)}
       hint={!hint}
@@ -70,18 +65,11 @@ export function FinalSong({ song, yt, rules, short, tv, ear, onResult, onBack }:
       ear={ear}
       onResult={(answer) => {
         setWon(answer.won);
-        if (!answer.won) failed.current = true;
-        if (!retried) onResult(gap, answer);
+        onResult(gap, answer);
         if (answer.hint) setHint(true);
       }}
       title={({ won }) =>
-        !won
-          ? `Perdu au palier ${level + 1}.`
-          : !over
-            ? `${euros(gain)} !`
-            : failed.current
-              ? "Vous êtes au bout de la finale !"
-              : `Finale réussie : ${euros(gain)} !`
+        !won ? `Perdu au palier ${level + 1}.` : over ? `Finale réussie : ${euros(gain)} !` : `${euros(gain)} !`
       }
     >
       {won && !over && (
@@ -89,14 +77,11 @@ export function FinalSong({ song, yt, rules, short, tv, ear, onResult, onBack }:
           <NextIcon /> Palier suivant
         </button>
       )}
-      {!won && (
-        <button className="main" onClick={() => go(level, true)}>
-          <RetryIcon /> Refaire ce palier
+      {(!won || over) && (
+        <button className="main" onClick={restart}>
+          <RetryIcon /> Nouvelle finale
         </button>
       )}
-      <button className={won && over ? "main" : ""} onClick={restart}>
-        <RetryIcon /> Nouvelle finale
-      </button>
       <button onClick={onBack}>
         <SettingsIcon /> Changer les réglages
       </button>

@@ -1,5 +1,5 @@
 import type { Entry, Themes } from "./entries";
-import { candidates, pickGap, type Gap } from "./game";
+import { candidates, type Candidate, pickGap, type Gap } from "./game";
 import { aimAt } from "./aim";
 import type { Aim } from "./history";
 import { LEVELS } from "./points";
@@ -332,8 +332,8 @@ export function themeGap(
 }
 
 /**
- * Passages de la finale, de plus en plus longs, répartis du début à la fin de la chanson, à partir de la ligne `open`.
- * `kept` : paliers déjà tirés, à garder.
+ * Passages de la finale, de plus en plus longs, répartis dans la chanson à partir de la ligne `open`. Chacun évite
+ * d'abord les mots déjà chantés, quitte à tomber un peu plus tôt. `kept` : paliers déjà tirés, à garder.
  */
 export function finalAims(
   lines: Line[],
@@ -342,32 +342,74 @@ export function finalAims(
   kept: Aim[] = [],
   random: Random = Math.random,
 ): Aim[] {
-  const aims = [...kept];
-  let after = open - 1;
-  for (const [k, { words }] of FINAL.entries()) {
-    if (k < kept.length) continue;
+  const strict = { ...rules, askedShare: 0, askedMargin: 0, startZone: 0, endZone: 100, heard: 100 };
+  const loose = { ...strict, lineEnd: false };
+  const known = new Map<string, Candidate[]>();
+  const all = (size: number, r: Rules) => {
+    const key = `${size} ${r.lineEnd}`;
+    if (!known.has(key)) known.set(key, candidates(lines, size, "Au hasard", "tous", { rules: r }));
+    return known.get(key)!;
+  };
+  /** Un passage du palier `k` dans la première des zones `[début, fin[` qui en a un, avec le moins de mots déjà chantés. */
+  const find = (k: number, zones: [number, number][]) => {
+    const { words } = FINAL[k];
     const wanted = between(words, random);
     const sizes = Array.from({ length: words[1] - words[0] + 1 }, (_, i) => words[0] + i).sort(
       (a, b) => Math.abs(a - wanted) - Math.abs(b - wanted),
     );
-    const zone = (lines.length * k) / FINAL.length;
-    const options = sizes.flatMap((size) =>
-      [rules, { ...rules, heard: 100, lineEnd: false }].flatMap((r) => {
-        const found = candidates(lines, size, "Au hasard", "tous", {
-          rules: { ...r, askedShare: 0, askedMargin: 0, startZone: 0, endZone: 100 },
-        }).filter((c) => c.line > after);
-        const away = (line: number) => Math.max(0, zone - line);
-        const nearest = Math.min(...found.map((c) => (c.line >= zone ? c.line - zone : 4 * away(c.line))));
-        const near = found.filter((c) => (c.line >= zone ? c.line - zone : 4 * away(c.line)) <= nearest + 2);
-        return near.length ? [pick(near, random)] : [];
-      }),
-    );
-    if (!options.length) break;
-    const { line, from, words: text, last } = options[0];
-    aims.push(aimAt(line, from, text));
-    after = last;
+    const pools = (r: Rules) => sizes.map((size) => all(size, r));
+    const search = (pools: Candidate[][], heard: number) => {
+      for (const [from, to] of zones)
+        for (const pool of pools) {
+          const found = pool.filter((c) => c.line >= from && c.last < to && c.heard <= heard);
+          if (found.length) return pick(found, random);
+        }
+    };
+    const good = pools(strict);
+    for (const heard of [0, 0.25, rules.heard / 100]) {
+      const found = search(good, heard);
+      if (found) return found;
+    }
+    return search(pools(loose), 1);
+  };
+
+  const top = FINAL.length - 1;
+  const middle = (open + lines.length) / 2;
+  const draw = (longest: Candidate | undefined) => {
+    const end = longest?.line ?? lines.length;
+    const aims = [...kept];
+    let after = open;
+    for (let k = kept.length; k <= top; k++) {
+      const zone = (i: number) => open + ((end - open) * (i - kept.length)) / (top - kept.length);
+      const found =
+        k < top
+          ? find(k, [
+              [Math.max(after, zone(k)), zone(k + 1)],
+              [after, zone(k + 1)],
+              [after, end],
+            ])
+          : (longest ?? find(k, [[after, end]]));
+      if (!found) break;
+      aims.push(aimAt(found.line, found.from, found.words));
+      after = found.last + 1;
+    }
+    return aims;
+  };
+  // Le plus long est le plus dur à placer : on commence par lui, et les autres se partagent ce qui précède.
+  let best: Aim[] = [];
+  for (let k = 0; k < 6 && best.length <= top; k++) {
+    // Faute de place avant lui, on finit par placer les paliers dans l'ordre.
+    const longest =
+      k < 5
+        ? find(top, [
+            [middle, lines.length],
+            [open, lines.length],
+          ])
+        : undefined;
+    const aims = draw(longest);
+    if (aims.length > best.length) best = aims;
   }
-  return aims;
+  return best;
 }
 
 const RUNNING = "match";

@@ -18,9 +18,13 @@ export function MatchSync({ song, yt, onOffset, onDone }: Props) {
   const { lines, offset } = song;
   const sung = sungLines(lines);
   const shown = sung.slice(0, INTRO).map((i) => lines[i]);
-  const end = (lines[sung[INTRO]]?.t ?? Infinity) - 0.3;
-  /** Où la vidéo se met en pause. */
-  const [limit, setLimit] = useState(end + offset);
+  // Des lignes trop rapprochées, au minutage faux, arrêteraient la vidéo presque tout de suite.
+  const end = Math.max((lines[sung[INTRO]]?.t ?? Infinity) - 0.3, shown[0].t + 8);
+  /** Où la vidéo se met en pause ; `until` : plus loin, à la demande. */
+  const [until, setUntil] = useState(0);
+  const limit = Math.max(end + offset, until);
+  // Juste après un retour en arrière, `yt.time` donne encore l'ancienne position : on ne s'arrête qu'une fois lancé.
+  const run = useRef<"seeking" | "on" | "stopping" | "stopped">("seeking");
   const heard = useRef(0);
   const time = yt.time - offset;
   const now = shown.findLastIndex((l) => l.t <= time);
@@ -31,7 +35,8 @@ export function MatchSync({ song, yt, onOffset, onDone }: Props) {
   };
   // Une longue introduction est sautée.
   const restart = () => {
-    setLimit(end + offset);
+    setUntil(0);
+    run.current = "seeking";
     listen(shown[0].t + offset - 5);
   };
   useEffect(() => {
@@ -39,10 +44,16 @@ export function MatchSync({ song, yt, onOffset, onDone }: Props) {
     return () => yt.player.current?.pauseVideo();
   }, []);
   useEffect(() => {
-    if (!yt.playing) return;
-    if (yt.time < limit) heard.current = Math.max(heard.current, yt.time);
-    // Après un retour en arrière, YouTube renvoie un instant l'ancienne position : on ne s'arrête qu'une fois lancé.
-    else if (heard.current > 0) yt.player.current?.pauseVideo();
+    if (!yt.playing) {
+      if (run.current === "stopping") run.current = "stopped";
+    } else if (yt.time < limit) {
+      run.current = "on";
+      heard.current = Math.max(heard.current, yt.time);
+    } else if (run.current === "on") {
+      run.current = "stopping";
+      yt.player.current?.pauseVideo();
+      // Relancée depuis le lecteur : comme « Écouter plus loin ».
+    } else if (run.current === "stopped") setUntil(yt.time + 15);
   }, [yt.time, yt.playing, limit]);
 
   return (
@@ -61,7 +72,6 @@ export function MatchSync({ song, yt, onOffset, onDone }: Props) {
               onClick={() => {
                 const next = yt.player.current!.getCurrentTime() - l.t;
                 onOffset(next);
-                setLimit(end + next);
               }}
             >
               {l.text}
@@ -77,7 +87,7 @@ export function MatchSync({ song, yt, onOffset, onDone }: Props) {
         {!yt.playing && (
           <button
             onClick={() => {
-              setLimit(yt.time + 15);
+              setUntil(yt.time + 15);
               yt.player.current?.playVideo();
             }}
           >
