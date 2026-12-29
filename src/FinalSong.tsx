@@ -39,6 +39,7 @@ export function FinalSong({ song, yt, rules, short, tv, ear, onResult, onBack }:
   const base = last ? last.t - 2 : -offset;
   const { gain } = FINAL[level];
   const over = level === aims.length - 1;
+  const next = over ? null : reviewGap(lines, aims[level + 1]);
 
   const go = (next: number) => {
     setLevel(next);
@@ -56,6 +57,7 @@ export function FinalSong({ song, yt, rules, short, tv, ear, onResult, onBack }:
       song={song}
       yt={yt}
       gap={gap}
+      next={next ?? undefined}
       from={short ? Math.max(base, gap.t - rules.intro) : base}
       lead={rules.lead}
       points={euros(gain)}

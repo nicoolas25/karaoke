@@ -64,7 +64,7 @@ const errorMessage = (code: number) =>
       : `YouTube ne peut pas lire cette vidéo (erreur ${code}).`;
 
 /** Sans lecture au bout de ce délai (secondes), on propose de recharger la vidéo. */
-const PATIENCE = 8;
+const PATIENCE = 15;
 
 /** Lecteur YouTube ; `time` est rafraîchi en continu pendant la lecture. */
 export function useYouTube(id: string) {
@@ -186,4 +186,29 @@ export function useYouTube(id: string) {
     setAttempt(attempt + 1);
   };
   return { host, player, ready, playing, time, error, stuck, reload, info };
+}
+
+/**
+ * Arrête la vidéo à l'instant `limit`, s'il y en a un. Relancée depuis le lecteur une fois arrêtée, elle appelle
+ * `onResume` au lieu de se remettre en pause sans explication. À appeler après un retour en arrière : la fonction rendue.
+ */
+export function useStopAt(yt: ReturnType<typeof useYouTube>, limit: number | null, onResume: () => void) {
+  // Juste après un retour en arrière, `yt.time` donne encore l'ancienne position : on ne s'arrête qu'une fois lancé.
+  const run = useRef<"seeking" | "on" | "stopping" | "stopped">("seeking");
+  useEffect(() => {
+    if (limit === null) run.current = "seeking";
+    else if (!yt.playing) {
+      if (run.current === "stopping") run.current = "stopped";
+    } else if (yt.time < limit) run.current = "on";
+    else if (run.current === "stopped") {
+      run.current = "seeking";
+      onResume();
+    } else if (run.current !== "seeking") {
+      run.current = "stopping";
+      yt.player.current?.pauseVideo();
+    }
+  }, [yt.time, yt.playing, limit]);
+  return () => {
+    run.current = "seeking";
+  };
 }

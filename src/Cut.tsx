@@ -8,14 +8,16 @@ import { free, openMic } from "./recorder";
 import { pace, syllables } from "./rhythm";
 import type { Song } from "./songs";
 import { joinWords, toWords } from "./text";
-import { verdictAt } from "./verdict";
-import type { useYouTube } from "./youtube";
+import { stopBefore, verdictAt } from "./verdict";
+import { useStopAt, type useYouTube } from "./youtube";
 
 export type Answer = { marks: boolean[]; won: boolean; hint: boolean };
 type Props = {
   song: Song;
   yt: ReturnType<typeof useYouTube>;
   gap: Gap;
+  /** Trou suivant de la même chanson : elle s'arrête avant, pour ne pas le dévoiler. */
+  next?: Gap;
   /** Où commencer, en secondes dans les paroles ; la musique s'arrête `lead` secondes avant la coupure. */
   from: number;
   lead: number;
@@ -47,7 +49,7 @@ const REWIND = 4;
  * la chanson reprend, juste ou faux : c'est le chanteur qui donne la réponse, puis vient le verdict.
  */
 export function Cut(props: Props) {
-  const { song, yt, gap, from, lead, points, hintLabel, singer, tv, ear, onResult, title, why, children } = props;
+  const { song, yt, gap, next, from, lead, points, hintLabel, singer, tv, ear, onResult, title, why, children } = props;
   const [phase, setPhase] = useState<"sing" | "guess" | "judge" | "reveal" | "result">("sing");
   const [answer, setAnswer] = useState("");
   const [hint, setHint] = useState(false);
@@ -135,8 +137,9 @@ export function Cut(props: Props) {
   }, [phase, yt.playing, time, cut]);
 
   const answered = verdictAt(lines, gap);
+  const stop = next ? stopBefore(lines, gap, next, lead) : Infinity;
   useEffect(() => {
-    if (phase === "reveal" && time >= answered) setPhase("result");
+    if (phase === "reveal" && time >= Math.min(answered, stop)) setPhase("result");
   }, [phase, time]);
 
   // Début, déjà chanté, de la ligne coupée.
@@ -197,6 +200,9 @@ export function Cut(props: Props) {
   const marks = verdict === undefined ? check(gap.words, texts) : gap.words.map(() => verdict);
   const result = { marks, won: marks.every(Boolean), hint };
   const { won } = result;
+  // Perdu : plus rien à cacher. Avant le verdict, rien ne doit le laisser deviner.
+  const secret = next && (phase === "reveal" || (phase === "result" && won)) ? next : undefined;
+  const seeking = useStopAt(yt, secret ? stop + offset : null, () => playFrom(gap.t - REWIND));
   const judge = (right: boolean) => {
     setVerdict(right);
     setPhase("result");
@@ -214,7 +220,9 @@ export function Cut(props: Props) {
     return (
       <section className="lyrics">
         {done && won && <Confetti />}
-        {listening && <Karaoke lines={lines} time={time} hiddenFrom={hiddenFrom} />}
+        {listening && (
+          <Karaoke lines={secret ? lines.slice(0, secret.line) : lines} time={time} hiddenFrom={hiddenFrom} />
+        )}
         <div className="bars" ref={bars}>
           {!listening && (
             <p className="bar">
@@ -264,7 +272,12 @@ export function Cut(props: Props) {
             {onRecord && <p>Sur le disque : {onRecord}</p>}
             {!won && written > 0 && <p>Votre réponse : {answer}</p>}
             <div className="row">
-              <button onClick={() => playFrom(gap.t - REWIND)}>
+              <button
+                onClick={() => {
+                  seeking();
+                  playFrom(gap.t - REWIND);
+                }}
+              >
                 <PlayIcon /> Réécouter le passage
               </button>
               {children}

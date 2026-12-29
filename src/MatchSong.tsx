@@ -383,6 +383,7 @@ function Final({ start, note, song, yt, rules, tv, ear, again, onSeen, onNext, o
       song={song}
       yt={yt}
       gap={gap}
+      next={(aims[level + 1] && reviewGap(song.lines, aims[level + 1])) || undefined}
       // La musique reprend sur le passage qu'on vient de trouver.
       from={last ? last.t - 2 : -song.offset}
       lead={rules.lead}

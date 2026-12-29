@@ -3,7 +3,7 @@ import { OkIcon, PlayIcon, RetryIcon } from "./icons";
 import { INTRO, sungLines } from "./match";
 import { Offset } from "./Offset";
 import type { Song } from "./songs";
-import type { useYouTube } from "./youtube";
+import { useStopAt, type useYouTube } from "./youtube";
 
 type Props = {
   song: Song;
@@ -23,8 +23,8 @@ export function MatchSync({ song, yt, onOffset, onDone }: Props) {
   /** Où la vidéo se met en pause ; `until` : plus loin, à la demande. */
   const [until, setUntil] = useState(0);
   const limit = Math.max(end + offset, until);
-  // Juste après un retour en arrière, `yt.time` donne encore l'ancienne position : on ne s'arrête qu'une fois lancé.
-  const run = useRef<"seeking" | "on" | "stopping" | "stopped">("seeking");
+  // Relancée depuis le lecteur : comme « Écouter plus loin ».
+  const seeking = useStopAt(yt, limit, () => setUntil(yt.time + 15));
   const heard = useRef(0);
   const time = yt.time - offset;
   const now = shown.findLastIndex((l) => l.t <= time);
@@ -36,7 +36,7 @@ export function MatchSync({ song, yt, onOffset, onDone }: Props) {
   // Une longue introduction est sautée.
   const restart = () => {
     setUntil(0);
-    run.current = "seeking";
+    seeking();
     listen(shown[0].t + offset - 5);
   };
   useEffect(() => {
@@ -44,16 +44,7 @@ export function MatchSync({ song, yt, onOffset, onDone }: Props) {
     return () => yt.player.current?.pauseVideo();
   }, []);
   useEffect(() => {
-    if (!yt.playing) {
-      if (run.current === "stopping") run.current = "stopped";
-    } else if (yt.time < limit) {
-      run.current = "on";
-      heard.current = Math.max(heard.current, yt.time);
-    } else if (run.current === "on") {
-      run.current = "stopping";
-      yt.player.current?.pauseVideo();
-      // Relancée depuis le lecteur : comme « Écouter plus loin ».
-    } else if (run.current === "stopped") setUntil(yt.time + 15);
+    if (yt.playing && yt.time < limit) heard.current = Math.max(heard.current, yt.time);
   }, [yt.time, yt.playing, limit]);
 
   return (
