@@ -16,8 +16,6 @@ export type Gap = {
   t: number;
   /** Passage déjà demandé dans l'émission. */
   asked: boolean;
-  /** Pourquoi ici, en français. */
-  why: string;
 };
 
 /** Partie de la chanson où couper, en proportion des lignes. */
@@ -171,7 +169,7 @@ export function pickGap(
   let draw = random() * total;
   const pick = pool.find((c) => (draw -= c.weight) < 0) ?? pool.at(-1);
   if (!pick) return null;
-  return gapAt(lines, pick, pick.known, explain(pick, pick.weight / total));
+  return gapAt(lines, pick, pick.known);
 }
 
 /** Début d'une ligne, avant son mot `from`. */
@@ -179,31 +177,16 @@ export const startOf = (text: string, from: number) => text.slice(0, locateWords
 
 type Place = Pick<Candidate, "line" | "from" | "last" | "words">;
 
-function gapAt(lines: Line[], { line, from, last, words }: Place, asked: boolean, why: string): Gap {
+function gapAt(lines: Line[], { line, from, last, words }: Place, asked: boolean): Gap {
   const part = syllables(startOf(lines[line].text, from)) / syllables(lines[line].text);
   const t = lines[line].t + sungLength(lines, line, pace(lines)) * part;
-  return { line, from, words, spans: last - line + 1, t, asked, why };
+  return { line, from, words, spans: last - line + 1, t, asked };
 }
 
 /** Coupure sur un passage déjà joué ; null s'il n'est plus dans les paroles. */
 export function reviewGap(lines: Line[], aim: Aim): Gap | null {
   const place = locate(lines, aim);
-  return place && gapAt(lines, place, false, "c'est un passage à revoir.");
-}
-
-/** Pourquoi la coupure est tombée là. */
-function explain(c: Candidate, chance: number): string {
-  const reasons = [
-    c.known && "passage déjà demandé dans l'émission",
-    c.from === 0 && c.atEnd
-      ? c.line === c.last
-        ? "une ligne entière"
-        : "des lignes entières"
-      : [c.atEnd && "fin de ligne", c.line === c.last && "sur une seule ligne"].filter(Boolean).join(", "),
-    c.breathes && "avant une respiration",
-    c.heard ? `${Math.round(c.heard * 100)} % des mots déjà chantés` : "paroles jamais chantées avant",
-  ].filter(Boolean);
-  return `${reasons.join(", ")}. ${chance > 0.99 ? "C'était le seul endroit possible." : `Environ ${Math.max(1, Math.round(chance * 100))} % de chances.`}`;
+  return place && gapAt(lines, place, false);
 }
 
 export const check = (expected: string[], answer: string[]) =>

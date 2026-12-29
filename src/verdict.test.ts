@@ -16,7 +16,6 @@ const gap = (line: number, from: number, words: string, spans = 1): Gap => ({
   spans,
   t: lines[line].t,
   asked: false,
-  why: "",
 });
 
 test("attend la ligne suivante", () => {
