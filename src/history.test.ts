@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { addPlay, counted, record, withRecords, type Play } from "./history";
+import { addPlay, counted, readPlays, record, withRecords, type Play } from "./history";
 import type { Song } from "./songs";
 
 const play = (date: number, right: number, more: Partial<Play> = {}): Play => ({
@@ -33,4 +33,11 @@ test("corriger une partie ne change pas si elle compte", () => {
   const plays = addPlay([], play(1, 3), true);
   expect(counted(plays)).toEqual([]);
   expect(addPlay(plays, play(1, 4), false)).toEqual([play(1, 4, { out: true })]);
+});
+
+test("garde les mots justes d'une chanson entière", () => {
+  const whole = { from: 2, to: 4, missed: [], words: 0 };
+  const play = { date: 1, song: "a|b", video: "v", right: 0, total: 1, whole };
+  expect(readPlays([play])).toEqual([play]);
+  expect(readPlays([{ ...play, whole: { ...whole, words: "x" } }])[0].whole).toEqual({ from: 2, to: 4, missed: [] });
 });

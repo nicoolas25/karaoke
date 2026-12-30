@@ -445,10 +445,10 @@ details section { display: grid; gap: 10px; }
 .ranking thead { font-size: 14px; }
 .scroll { overflow-x: auto; }
 .summary { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 6px; }
-.same-words { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; grid-column: 1 / -1; padding: 4px 0 10px; }
-.same-words button { width: auto; min-height: 44px; padding: 6px 12px; }
-.same-words .good { color: var(--good); border-color: var(--good); }
-.same-words .bad { color: var(--bad); border-color: var(--bad); }
+.last-words { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.last-words button { width: auto; min-height: 44px; padding: 6px 12px; }
+.last-words .good { color: var(--good); border-color: var(--good); }
+.sung-line { color: var(--good); }
 
 /* Ordinateur : « Chanter » reste à l'écran. */
 @media (min-width: 900px) and (min-height: 521px) {

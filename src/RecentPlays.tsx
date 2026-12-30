@@ -78,7 +78,9 @@ export function RecentPlays({ plays, onPlays }: Props) {
               <span>
                 <strong>{p.song.slice(0, p.song.lastIndexOf("|"))}</strong>
                 <small>
-                  {when(p.date)} · {p.right} {p.whole ? "lignes" : "mots"} sur {p.total}
+                  {when(p.date)} ·{" "}
+                  {p.whole?.words !== undefined && `${p.whole.words} ${p.whole.words > 1 ? "mots" : "mot"}, `}
+                  {p.right} {p.whole ? "lignes" : "mots"} sur {p.total}
                   {p.out && " · ne compte pas"}
                 </small>
               </span>

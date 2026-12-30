@@ -44,8 +44,8 @@ export function WholeSong({ song, shown = 0, yt, ear, onPlay, onBack, turn }: Pr
   const { lines, offset } = song;
   // Comme dans l'émission quand on sait où elle coupe, sauf si le nombre de lignes affichées a été choisi.
   const start = turn?.from ?? (shown === RULES.shown ? sameLine(lines, song.cut) : -1);
-  const all = lines.flatMap((l, i) => (isSung(l) ? [i] : []));
-  const hidden = start < 0 ? all.slice(shown) : all.filter((i) => i >= start);
+  const voiced = lines.flatMap((l, i) => (isSung(l) ? [i] : []));
+  const hidden = start < 0 ? voiced.slice(shown) : voiced.filter((i) => i >= start);
   // Coupe juste avant la première ligne cachée : le chanteur ne doit pas la souffler.
   const cut = lines[hidden[0]].t + offset - 0.3;
 
@@ -53,16 +53,11 @@ export function WholeSong({ song, shown = 0, yt, ear, onPlay, onBack, turn }: Pr
   /** Début du chant, puis sa durée en secondes. */
   const began = useRef(0);
   const [length, setLength] = useState(0);
-  /** Fin choisie à la main, à la place de celle proposée. */
+  /** Nombre de mots chantés, choisi à la main à la place de celui proposé. */
   const [picked, setPicked] = useState<number | null>(null);
-  /** Dernière ligne chantée. */
-  const [last, setLast] = useState(hidden.at(-1)!);
   const [missed, setMissed] = useState(new Set<number>());
-  /** En match : ligne et rang du premier mot raté. */
-  const [wrong, setWrong] = useState<{ line: number; word: number } | null>(null);
   // Après un retour au début, YouTube renvoie un instant l'ancienne position.
   const [armed, setArmed] = useState(false);
-  const sung = hidden.filter((i) => i <= last);
 
   const [record, setRecord] = useState(wantsRecord);
   const recorder = useRecorder();
@@ -80,15 +75,64 @@ export function WholeSong({ song, shown = 0, yt, ear, onPlay, onBack, turn }: Pr
   const following = useMemo(
     () =>
       follow(
-        (step === "done" ? sung : hidden).map((i) => lines[i].text),
+        hidden.map((i) => lines[i].text),
         ear.text,
-        step === "done",
       ),
-    [ear.text, step, last],
+    [ear.text],
   );
+  const compare = (texts: string[]) => follow(texts, ear.text, true);
   const judged = following.flatMap((f, n) => (f.verdict === "attente" ? [] : [{ ...f, line: hidden[n] }]));
 
+  const sizes = hidden.map((i) => toWords(lines[i].text).length);
+  /** Mots chantés une fois arrivé au bout de la ligne de rang `n` ; 0 pour -1. */
+  const upTo = (n: number) => sizes.slice(0, n + 1).reduce((sum, size) => sum + size, 0);
+  const all = upTo(hidden.length - 1);
   const levels = useMemo(() => take && volumes(take.sound.getChannelData(0), take.sound.sampleRate), [take]);
+  /** Fin probable, d'après la voix ou, à défaut, le temps de chant. */
+  const guess = useMemo(() => {
+    if (step !== "where") return 0;
+    if (heard && ear.text) {
+      // En match, tout s'arrête au premier mot raté.
+      const stop = following.findIndex((f) => f.verdict === "attente" || (turn && f.verdict === "écart"));
+      if (stop < 0) return all;
+      const { words } = following[stop];
+      const sure = words.findIndex((w) => !w.sure);
+      if (turn)
+        return (
+          upTo(stop - 1) +
+          (sure < 0
+            ? sizes[stop]
+            : toWords(
+                words
+                  .slice(0, sure)
+                  .map((w) => w.text)
+                  .join(" "),
+              ).length)
+        );
+      // La ligne en cours compte si la moitié de ses mots ont été reconnus.
+      const half = words.filter((w) => w.sure).length * 2 >= words.length;
+      if (stop || half) return upTo(half ? stop : stop - 1);
+    }
+    return upTo(hidden.indexOf(stopLine(lines, hidden, levels ? sungTime(levels) : length)));
+  }, [step, following, levels, length]);
+  /** Nombre de mots chantés, et rang de la ligne où ils s'arrêtent. */
+  const count = picked ?? guess;
+  const at = Math.max(
+    0,
+    sizes.findIndex((_, n) => upTo(n) >= count),
+  );
+  /** Mots chantés dans cette ligne. */
+  const inLine = count - upTo(at - 1);
+  const partial = inLine < sizes[at];
+  const sung = hidden.slice(0, at + 1);
+  const last = hidden[at];
+
+  /** Ce qui a été entendu de chaque ligne chantée. */
+  const compared = useMemo(
+    () => (step === "done" && heard ? compare(sung.map((i) => lines[i].text)) : []),
+    [step, last],
+  );
+
   // Sans la vidéo, rien ne dit quand chaque ligne a été chantée : c'est une estimation.
   const starts = useMemo(
     () =>
@@ -104,7 +148,6 @@ export function WholeSong({ song, shown = 0, yt, ear, onPlay, onBack, turn }: Pr
     replay.stop();
     setStep("intro");
     setMissed(new Set());
-    setWrong(null);
     setArmed(false);
     setHeard(false);
     setPicked(null);
@@ -138,6 +181,13 @@ export function WholeSong({ song, shown = 0, yt, ear, onPlay, onBack, turn }: Pr
     setStep("sing");
   }, [yt.playing, yt.time]);
 
+  /** Lignes ratées ; une ligne arrêtée en route en est une, mais ses premiers mots comptent. */
+  const lost = sung.filter((i) => missed.has(i) || (partial && i === last));
+  const right = sung.reduce(
+    (sum, i, n) => sum + (i === last ? (missed.has(i) ? 0 : inLine) : missed.has(i) ? 0 : sizes[n]),
+    0,
+  );
+
   // Le bilan s'enregistre à la fin, puis se corrige à chaque ligne touchée.
   const date = useRef(0);
   useEffect(() => {
@@ -145,28 +195,21 @@ export function WholeSong({ song, shown = 0, yt, ear, onPlay, onBack, turn }: Pr
     if (step !== "done") date.current = 0;
     else {
       date.current ||= Date.now();
-      const wrong = sung.filter((i) => missed.has(i));
       onPlay?.({
         date: date.current,
-        right: sung.length - wrong.length,
+        right: sung.length - lost.length,
         total: sung.length,
-        whole: { from: sung[0], to: last, missed: wrong.map((i) => aimLine(lines, i)) },
+        whole: { from: sung[0], to: last, missed: lost.map((i) => aimLine(lines, i)), words: right },
       });
     }
   }, [step, missed]);
 
-  const finish = (line: number) => {
-    setLast(line);
+  const finish = () => {
+    if (turn) return turn.onDone(count);
+    setPicked(count);
     if (heard) {
-      const all = hidden.filter((i) => i <= line);
-      const verdicts = follow(
-        all.map((i) => lines[i].text),
-        ear.text,
-        true,
-      );
-      setMissed(new Set(all.filter((_, n) => verdicts[n].verdict === "écart")));
-      const first = verdicts.findIndex((v) => v.verdict === "écart");
-      if (first >= 0) setWrong(firstMiss(all[first], verdicts[first]));
+      const verdicts = compare(sung.map((i) => lines[i].text));
+      setMissed(new Set(sung.filter((i, n) => verdicts[n].verdict === "écart" && !(partial && i === last))));
     }
     setStep("done");
   };
@@ -176,19 +219,6 @@ export function WholeSong({ song, shown = 0, yt, ear, onPlay, onBack, turn }: Pr
     setMissed(next);
   };
 
-  /** Premier mot douteux d'une ligne, au compte de l'émission. */
-  const firstMiss = (line: number, { words }: Followed) => {
-    const sure = words.findIndex((w) => !w.sure);
-    return {
-      line,
-      word: toWords(
-        words
-          .slice(0, Math.max(0, sure))
-          .map((w) => w.text)
-          .join(" "),
-      ).length,
-    };
-  };
   const goal = turn?.goal != null && <p>{turn.goal} mots pour passer en tête.</p>;
 
   const preparing = listen && ear.state === "loading";
@@ -203,11 +233,11 @@ export function WholeSong({ song, shown = 0, yt, ear, onPlay, onBack, turn }: Pr
           <li>
             {turn
               ? "À la première erreur, les autres arrêtent le chant."
-              : "Touchez « J'ai fini » : le site propose la dernière ligne chantée, à vous de confirmer."}
+              : "Touchez « J'ai fini » : le site propose où vous vous êtes arrêté, à vous de corriger."}
           </li>
           <li>
             {turn
-              ? "Les paroles s'affichent : les autres touchent le premier mot raté."
+              ? "Les paroles s'affichent : les autres touchent le dernier mot juste."
               : listen
                 ? "Les paroles s'affichent, avec les lignes où le site a entendu autre chose : touchez pour corriger."
                 : record
@@ -349,122 +379,130 @@ export function WholeSong({ song, shown = 0, yt, ear, onPlay, onBack, turn }: Pr
   if (step === "where" && ((heard && !ear.over) || recorder.state === "decoding"))
     return (
       <section className="lyrics">
-        <p role="status">Recherche de la dernière ligne chantée…</p>
+        <p role="status">Recherche du dernier mot chanté…</p>
       </section>
     );
 
-  // La ligne en cours compte si la moitié de ses mots ont été reconnus.
-  const next = following[judged.length];
-  const count = judged.length + (next && next.words.filter((w) => w.sure).length * 2 >= next.words.length ? 1 : 0);
+  const replayFrom = (from: number) => {
+    yt.player.current?.pauseVideo();
+    replay.play(from);
+  };
+  const listening = take && (
+    <div className="replay" role="group" aria-label="Réécoute">
+      <button aria-label="Reculer de 5 secondes" onClick={() => replayFrom(replay.at - 5)}>
+        −5 s
+      </button>
+      <button className="main" onClick={() => (replay.playing ? replay.stop() : replayFrom(replay.at))}>
+        {replay.playing ? <PauseIcon /> : <PlayIcon />} {replay.playing ? "Pause" : "Écouter"}
+      </button>
+      <button aria-label="Avancer de 5 secondes" onClick={() => replayFrom(replay.at + 5)}>
+        +5 s
+      </button>
+      <small>
+        {clock(replay.at)} / {clock(take.sound.duration)}
+      </small>
+    </div>
+  );
+  const notes = (
+    <>
+      {recorder.state === "decoding" && <p role="status">Préparation de la réécoute…</p>}
+      {recorder.state === "silent" && (
+        <p className="error">Le micro n'a rien enregistré. Une autre application l'utilise peut-être.</p>
+      )}
+    </>
+  );
   if (step === "where") {
-    const guess = heard && count ? hidden[count - 1] : stopLine(lines, hidden, levels ? sungTime(levels) : length);
-    const at = hidden.indexOf(picked ?? guess);
+    const words = toWords(lines[last].text);
     const choices = (from: number, to?: number) => (
       <ol className="sync check-lines">
-        {hidden.slice(from, to).map((i) => (
+        {hidden.slice(from, to).map((i, n) => (
           <li key={i}>
-            <button
-              className={i === hidden[at] ? "now" : ""}
-              aria-current={i === hidden[at] || undefined}
-              onClick={() => setPicked(i)}
-            >
+            <button onClick={() => setPicked(upTo(from + n))}>
               <Words line={lines[i]} />
             </button>
           </li>
         ))}
       </ol>
     );
-    const before = Math.max(0, at - 2);
     return (
       <section className="lyrics">
-        <h2>{turn ? `Où s'est arrêté le chant de ${turn.player} ?` : "Jusqu'où avez-vous chanté ?"}</h2>
-        <p>
-          {picked !== null
-            ? "La ligne en couleur est la dernière chantée."
-            : heard && count
-              ? "D'après ce que le site a entendu, c'était à la ligne en couleur."
-              : `D'après votre temps de chant (${clock(length)}), c'était à peu près à la ligne en couleur.`}
-        </p>
-        {/* La clé referme le bloc à chaque changement de ligne. */}
-        {before > 0 && (
-          <details key={`avant ${at}`}>
-            <summary>Lignes précédentes ({before})</summary>
-            {choices(0, before)}
-          </details>
+        <h2 role="status">
+          {turn && `${turn.player} : `}
+          {count} {count > 1 ? "mots" : "mot"}
+        </h2>
+        <p>Touchez le dernier mot {turn ? "juste" : "chanté"}.</p>
+        {notes}
+        {at > 0 && (
+          <p className="sung-line">
+            <Words line={lines[hidden[at - 1]]} />
+          </p>
         )}
-        {choices(before, at + 1)}
-        <div className="row">
-          <button disabled={at === 0} onClick={() => setPicked(hidden[at - 1])}>
+        <div className="last-words" role="group" aria-label="Dernier mot">
+          {words.map((w, k) => (
+            <button
+              key={k}
+              className={k < inLine ? "good" : ""}
+              aria-pressed={k < inLine}
+              onClick={() => setPicked(upTo(at - 1) + k + 1)}
+            >
+              {w}
+            </button>
+          ))}
+        </div>
+        <div className="tabs">
+          <button disabled={!count} onClick={() => setPicked(upTo(at - 1))}>
             − 1 ligne
           </button>
-          <button disabled={at === hidden.length - 1} onClick={() => setPicked(hidden[at + 1])}>
+          <button disabled={count === all} onClick={() => setPicked(upTo(partial ? at : at + 1))}>
             + 1 ligne
           </button>
+          <button disabled={!count} onClick={() => setPicked(0)}>
+            Aucun mot
+          </button>
+          <button disabled={count === all} onClick={() => setPicked(all)}>
+            Jusqu'à la fin
+          </button>
         </div>
-        <button className="main" onClick={() => finish(hidden[at])}>
-          <OkIcon /> {turn ? "Arrêt à cette ligne" : "Je me suis arrêté là"}
+        <button className="main" onClick={finish}>
+          <OkIcon /> Valider
         </button>
-        {at < hidden.length - 1 && (
-          <>
-            <button onClick={() => finish(hidden.at(-1)!)}>
-              <NextIcon /> {turn ? "Chantée jusqu'à la fin" : "J'ai chanté jusqu'à la fin"}
-            </button>
-            <details key={`après ${at}`}>
-              <summary>Voir les paroles restantes ({hidden.length - 1 - at})</summary>
-              {choices(at + 1)}
-            </details>
-          </>
+        {/* La clé referme le bloc à chaque changement de ligne. */}
+        {at > 1 && (
+          <details key={`avant ${at}`}>
+            <summary>Lignes précédentes ({at - 1})</summary>
+            {choices(0, at - 1)}
+          </details>
         )}
+        {at < hidden.length - 1 && (
+          <details key={`après ${at}`}>
+            <summary>Voir les paroles restantes ({hidden.length - 1 - at})</summary>
+            {choices(at + 1)}
+          </details>
+        )}
+        {listening}
       </section>
     );
   }
 
-  const good = sung.filter((i) => !missed.has(i)).length;
   const now = replay.playing && starts ? sung[starts.findLastIndex((t) => t <= replay.at + 0.3)] : undefined;
-  const replayFrom = (from: number) => {
-    yt.player.current?.pauseVideo();
-    replay.play(from);
-  };
-  const size = (i: number) => toWords(lines[i].text).length;
-  const points =
-    sung.filter((i) => !wrong || i < wrong.line).reduce((sum, i) => sum + size(i), 0) + (wrong ? wrong.word : 0);
-  const touch = (i: number, n: number) => {
-    if (!turn) return toggle(i);
-    setWrong(wrong?.line === i ? null : heard ? firstMiss(i, following[n]) : { line: i, word: 0 });
-  };
   return (
     <section className="lyrics">
       <h2 role="status">
-        {turn
-          ? `${turn.player} : ${points} ${points > 1 ? "mots" : "mot"}`
-          : `${good} lignes sur ${sung.length}, soit ${Math.round((100 * good) / sung.length)} %`}
+        {right} {right > 1 ? "mots justes" : "mot juste"} sur {all}
       </h2>
       <div className="row">
-        {turn ? (
-          <button className="main" onClick={() => turn.onDone(points)}>
-            <OkIcon /> Valider
-          </button>
-        ) : (
-          <>
-            <button className="main" onClick={play}>
-              <RetryIcon /> Recommencer
-            </button>
-            <button onClick={onBack}>
-              <SettingsIcon /> Changer les réglages
-            </button>
-          </>
-        )}
+        <button className="main" onClick={play}>
+          <RetryIcon /> Recommencer
+        </button>
+        <button onClick={onBack}>
+          <SettingsIcon /> Changer les réglages
+        </button>
       </div>
-      {recorder.state === "decoding" && <p role="status">Préparation de la réécoute…</p>}
-      {recorder.state === "silent" && (
-        <p className="error">Le micro n'a rien enregistré. Une autre application l'utilise peut-être.</p>
-      )}
+      {notes}
       <p>
-        {turn
-          ? "Touchez la ligne de la première erreur, puis le mot raté."
-          : heard
-            ? "Les lignes où le site a entendu autre chose sont déjà cochées. Touchez une ligne pour corriger."
-            : "Touchez les paroles des lignes ratées."}
+        {heard
+          ? "Les lignes où le site a entendu autre chose sont déjà cochées. Touchez une ligne pour corriger."
+          : "Touchez les paroles des lignes ratées."}
         {take && " ▶ vous amène à peu près au début d'une ligne ; ajustez avec −5 s et +5 s."}
       </p>
       <ol className="sync check-lines">
@@ -472,8 +510,9 @@ export function WholeSong({ song, shown = 0, yt, ear, onPlay, onBack, turn }: Pr
           <li key={i}>
             <button
               className={i === now ? "now" : ""}
-              aria-pressed={turn ? wrong?.line === i : missed.has(i)}
-              onClick={() => touch(i, n)}
+              aria-pressed={lost.includes(i)}
+              onClick={() => toggle(i)}
+              disabled={partial && i === last}
             >
               <Words line={lines[i]} />
             </button>
@@ -485,40 +524,17 @@ export function WholeSong({ song, shown = 0, yt, ear, onPlay, onBack, turn }: Pr
                 <PlayIcon />
               </button>
             )}
-            {heard && <Doubt {...following[n]} />}
-            {turn && wrong?.line === i && (
-              <div className="same-words" role="group" aria-label="Premier mot raté">
-                {toWords(lines[i].text).map((w, k) => (
-                  <button
-                    key={k}
-                    className={k < wrong.word ? "good" : "bad"}
-                    aria-pressed={k === wrong.word}
-                    onClick={() => setWrong({ line: i, word: k })}
-                  >
-                    {w}
-                  </button>
-                ))}
-              </div>
+            {partial && i === last ? (
+              <small>
+                Arrêt après {inLine} {inLine > 1 ? "mots" : "mot"} sur {sizes[at]}
+              </small>
+            ) : (
+              compared[n] && <Doubt {...compared[n]} />
             )}
           </li>
         ))}
       </ol>
-      {take && (
-        <div className="replay" role="group" aria-label="Réécoute">
-          <button aria-label="Reculer de 5 secondes" onClick={() => replayFrom(replay.at - 5)}>
-            −5 s
-          </button>
-          <button className="main" onClick={() => (replay.playing ? replay.stop() : replayFrom(replay.at))}>
-            {replay.playing ? <PauseIcon /> : <PlayIcon />} {replay.playing ? "Pause" : "Écouter"}
-          </button>
-          <button aria-label="Avancer de 5 secondes" onClick={() => replayFrom(replay.at + 5)}>
-            +5 s
-          </button>
-          <small>
-            {clock(replay.at)} / {clock(take.sound.duration)}
-          </small>
-        </div>
-      )}
+      {listening}
     </section>
   );
 }

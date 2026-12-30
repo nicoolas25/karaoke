@@ -22,8 +22,8 @@ export type Play = {
   /** Réglages choisis, s'ils ne sont pas « Au hasard » et « Tous ». */
   moment?: string;
   passage?: string;
-  /** Chanson entière : première et dernière ligne chantées, et lignes ratées. */
-  whole?: { from: number; to: number; missed: Aim[] };
+  /** Chanson entière : première et dernière ligne chantées, lignes ratées, et nombre de mots justes. */
+  whole?: { from: number; to: number; missed: Aim[]; words?: number };
   /** Écartée : gardée, mais sans effet sur les progrès, la révision et les records. */
   out?: true;
 };
@@ -58,7 +58,16 @@ export function readPlays(saved: unknown): Play[] {
         ...(isText(p.kind) && { kind: p.kind }),
         ...(isText(p.moment) && { moment: p.moment }),
         ...(isText(p.passage) && { passage: p.passage }),
-        ...(whole ? { whole: { from: w.from, to: w.to, missed: w.missed.map(readAim) } } : { aim: readAim(p.aim) }),
+        ...(whole
+          ? {
+              whole: {
+                from: w.from,
+                to: w.to,
+                missed: w.missed.map(readAim),
+                ...(isNumber(w.words) && { words: w.words }),
+              },
+            }
+          : { aim: readAim(p.aim) }),
       },
     ];
   });
