@@ -10,6 +10,7 @@ import {
   markSeen,
   openLine,
   newMatch,
+  openTheme,
   phaseOf,
   playerOf,
   pointsOf,
@@ -56,7 +57,8 @@ const themes: Themes = [
 const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const start = (players: string[], more = {}, seed = 7) =>
   newMatch(entries, { players, songsEach: 2, known: false, final: true, themes, ...more }, [], seeded(seed));
-const sing = (m: Match, cell: number, won: boolean) => endTurn(chooseSong(m, cell, m.boards[0][cell].songs[0]), won);
+const sing = (m: Match, cell: number, won: boolean) =>
+  endTurn(chooseSong(openTheme(m, cell), m.boards[0][cell].songs[0]), won);
 
 test("à deux, un seul tableau de cinq thèmes ; au-delà, un par joueur", () => {
   const two = start(["Ana", "Bob"]);
@@ -123,12 +125,22 @@ test("un score hors d'atteinte évite de chanter pour rien", () => {
   expect(winners(m)).toEqual([0]);
 });
 
-test("une chanson qui ne marche pas est remplacée partout", () => {
-  const m = start(["Ana", "Bob"]);
-  const song = m.boards[0][1].songs[1];
-  const next = swapSong(chooseSong(m, 1, song), entries, song, seeded(3));
-  expect(JSON.stringify(next)).not.toContain(JSON.stringify(song));
-  expect(next.pending!.song).toBe(next.boards[0][1].songs[1]);
+test("un thème ouvert ne se change plus", () => {
+  const m = openTheme(start(["Ana", "Bob"]), 1);
+  expect(openTheme(m, 3).opened).toBe(1);
+  const chosen = chooseSong(m, m.boards[0][1].songs[0]);
+  expect(chosen.pending).toEqual({ cell: 1, song: m.boards[0][1].songs[0] });
+  expect(endTurn(chosen, true).opened).toBeUndefined();
+});
+
+test("une chanson injouable laisse la place à l'autre du thème, puis à une autre", () => {
+  const m = openTheme(start(["Ana", "Bob"]), 1);
+  const [a, b] = m.boards[0][1].songs;
+  const once = swapSong(chooseSong(m, b), entries, b, seeded(3));
+  expect(once.pending).toEqual({ cell: 1, song: a });
+  const twice = swapSong(once, entries, a, seeded(3));
+  expect([a, b]).not.toContain(twice.pending!.song);
+  expect(twice.pending!.song).toBe(twice.boards[0][1].songs[0]);
 });
 
 test("les mots manquants suivent les paliers", () => {

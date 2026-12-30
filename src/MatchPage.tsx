@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { loadThemes, type Entry, type Themes } from "./entries";
 import { FillOption, type Fill } from "./FillOption";
-import { AddIcon, BackIcon, CloseIcon, DeleteIcon, MatchIcon, OkIcon, SaveIcon, SingIcon } from "./icons";
+import { AddIcon, CloseIcon, DeleteIcon, MatchIcon, OkIcon, SaveIcon, SingIcon } from "./icons";
 import {
   boardOf,
   chooseSong,
   FINAL,
   MAX_PLAYERS,
   newMatch,
+  openTheme,
   phaseOf,
   playerOf,
   pointsOf,
@@ -34,10 +35,6 @@ type Props = {
   onMatch: (match: Match | null) => void;
   onResults: (results: Result[]) => void;
   onSing: (match: Match) => void;
-  /** Thème touché, dont on montre les deux chansons. */
-  open?: number;
-  onOpen: (cell: number) => void;
-  onBack: () => void;
   fill: Fill;
 };
 
@@ -222,7 +219,7 @@ function Lobby({ results, entries, fill, onMatch, onResults }: Props) {
 }
 
 function Running(props: Props & { match: Match }) {
-  const { match, results, entries, songs, onMatch, onResults, onSing, open, onOpen, onBack, fill } = props;
+  const { match, results, entries, songs, onMatch, onResults, onSing, fill } = props;
   const syncOfSong = (song: string) =>
     syncOf(
       entries.find((e) => keyOf(e) === song),
@@ -232,6 +229,7 @@ function Running(props: Props & { match: Match }) {
   const player = playerOf(match);
   const name = match.players[player];
   const board = match.boards[boardOf(match)];
+  const opened = match.opened === undefined ? undefined : board[match.opened];
   const done = phase === "end" || phase === "over";
   const finish = () => {
     onResults([...results.filter((r) => r.date !== match.date), toResult(match)]);
@@ -254,12 +252,20 @@ function Running(props: Props & { match: Match }) {
         </>
       )}
 
-      {phase === "themes" && !match.pending && open === undefined && (
+      {phase === "themes" && !match.pending && !opened && (
         <>
           <h2>{name}, choisissez un thème</h2>
           <div className="board">
             {board.map((cell, i) => (
-              <button key={cell.theme} className="theme" disabled={cell.taken} onClick={() => onOpen(i)}>
+              <button
+                key={cell.theme}
+                className="theme"
+                disabled={cell.taken}
+                onClick={() => {
+                  onMatch(openTheme(match, i));
+                  scrollTo(0, 0);
+                }}
+              >
                 {cell.theme}
                 <small>{wordsOf(cell.points)}</small>
                 <b aria-label={`${cell.points} points`}>{cell.points}</b>
@@ -269,23 +275,15 @@ function Running(props: Props & { match: Match }) {
         </>
       )}
 
-      {phase === "themes" && !match.pending && open !== undefined && (
+      {phase === "themes" && !match.pending && opened && (
         <>
-          <h2>{board[open].theme}</h2>
+          <h2>{opened.theme}</h2>
           <p>
-            {name}, choisissez une chanson pour {board[open].points} points.
+            {name}, choisissez une chanson pour {opened.points} points.
           </p>
-          {board[open].songs.map((song) => (
-            <SongCard
-              key={song}
-              song={song}
-              sync={syncOfSong(song)}
-              onClick={() => onSing(chooseSong(match, open, song))}
-            />
+          {opened.songs.map((song) => (
+            <SongCard key={song} song={song} sync={syncOfSong(song)} onClick={() => onSing(chooseSong(match, song))} />
           ))}
-          <button onClick={onBack}>
-            <BackIcon /> Choisir un autre thème
-          </button>
         </>
       )}
 

@@ -74,6 +74,8 @@ export function useYouTube(id: string) {
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [error, setError] = useState("");
+  /** YouTube refuse cette vidéo. */
+  const [refused, setRefused] = useState(false);
   /** Lecture demandée, mais rien ne vient. */
   const [stuck, setStuck] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -145,6 +147,7 @@ export function useYouTube(id: string) {
               if (!alive) return;
               settle();
               setError(errorMessage(e.data));
+              setRefused(true);
             },
             onAutoplayBlocked: () => {
               if (!alive) return;
@@ -181,11 +184,12 @@ export function useYouTube(id: string) {
     if (!window.YT?.Player) api = undefined;
     if (time) target.current = time;
     setError("");
+    setRefused(false);
     setStuck(false);
     setPlaying(false);
     setAttempt(attempt + 1);
   };
-  return { host, player, ready, playing, time, error, stuck, reload, info };
+  return { host, player, ready, playing, time, error, refused, stuck, reload, info };
 }
 
 /**

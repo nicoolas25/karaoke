@@ -37,6 +37,10 @@ export type Match = {
   turns: Turn[];
   /** Début déjà entendu ou vu de la chanson en cours : la coupure tombe à partir de cette ligne. */
   seen?: { song: string; line: number };
+  /** Thème ouvert : ses deux chansons sont connues, on ne peut plus en changer. */
+  opened?: number;
+  /** Chansons impossibles à jouer. */
+  broken?: string[];
   /** Chanson choisie, pas encore chantée. */
   pending?: { cell: number; song: string; aim?: Aim };
   same: {
@@ -211,7 +215,11 @@ export function toBeat(m: Match, player: number) {
   return done.length ? Math.max(0, Math.max(...done) - points[player] + 1) : null;
 }
 
-export const chooseSong = (m: Match, cell: number, song: string): Match => ({ ...m, pending: { cell, song } });
+export const openTheme = (m: Match, cell: number): Match => ({ ...m, opened: m.opened ?? cell });
+export const chooseSong = ({ opened, ...m }: Match, song: string): Match => ({
+  ...m,
+  pending: { cell: opened!, song },
+});
 
 export function endTurn(m: Match, won: boolean): Match {
   const { pending, ...rest } = m;
@@ -248,9 +256,24 @@ export const stopFinal = (m: Match): Match => ({
   final: { ...m.final!, gain: m.final!.level ? FINAL[m.final!.level - 1].gain : 0 },
 });
 
-/** Remplace une chanson dont la vidéo ou les paroles ne marchent pas. */
-export function swapSong(m: Match, entries: Entry[], song: string, random: Random = Math.random): Match {
-  const used = new Set([...m.boards.flat().flatMap((c) => c.songs), m.same.song, ...(m.final?.songs ?? [])]);
+/** Remplace une chanson dont la vidéo ou les paroles ne marchent pas : par l'autre de la paire, sinon au hasard. */
+export function swapSong(match: Match, entries: Entry[], song: string, random: Random = Math.random): Match {
+  const m = { ...match, broken: [...(match.broken ?? []), song] };
+  const other = (pair: [string, string]) => pair.find((s) => !m.broken.includes(s));
+  if (m.pending?.song === song) {
+    const spare = other(m.boards[boardOf(m)][m.pending.cell].songs);
+    if (spare) return { ...m, pending: { cell: m.pending.cell, song: spare } };
+  }
+  if (m.final?.song === song) {
+    const spare = other(m.final.songs);
+    if (spare) return { ...m, final: { ...m.final, song: spare, aims: undefined, level: 0 } };
+  }
+  const used = new Set([
+    ...m.broken,
+    ...m.boards.flat().flatMap((c) => c.songs),
+    m.same.song,
+    ...(m.final?.songs ?? []),
+  ]);
   const free = playable(entries, m.known).filter((e) => !used.has(keyOf(e)));
   const same = free.filter((e) => e.same[0] > 0);
   const next = keyOf(pick(song === m.same.song && same.length ? same : free, random));

@@ -152,7 +152,7 @@ export function App() {
   const nextItem = page.view === "song" && page.aim ? today.due.find((i) => i.aim.hash !== page.aim?.hash) : undefined;
 
   const onTab = (tab: Tab) => {
-    if (tab === page.view && !(page.view === "match" && page.cell !== undefined)) return scrollTo(0, 0);
+    if (tab === page.view) return scrollTo(0, 0);
     go(tab === "list" ? { view: "list", filters: filters ?? FILTERS } : { view: tab });
   };
   const tab = tabOf(page);
@@ -166,14 +166,10 @@ export function App() {
       songs={songs}
       onMatch={changeMatch}
       onResults={changeResults}
-      open={page.view === "match" ? page.cell : undefined}
-      onOpen={(cell) => go({ view: "match", cell })}
-      onBack={back}
       onSing={(next) => {
         changeMatch(next);
         setRound(round + 1);
-        // La chanson prend la place du thème choisi : on revient ensuite au tableau.
-        (page.view === "match" && page.cell !== undefined ? replace : go)({ view: "match", singing: true });
+        go({ view: "match", singing: true });
       }}
     />
   );

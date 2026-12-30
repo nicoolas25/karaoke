@@ -153,7 +153,8 @@ function Singing(props: SingingProps) {
         <button className="quiet" onClick={onBack}>
           <BackIcon /> Tableau
         </button>
-        {!fixed && (
+        {/* Un thème ou une finale engagent le joueur : on ne change que d'une chanson injouable. */}
+        {!fixed && (phase === "same" || yt.refused || yt.stuck) && (
           <button className="quiet" onClick={() => onSwap(key)}>
             <DrawIcon /> Remplacer la chanson
           </button>
