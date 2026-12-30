@@ -43,6 +43,8 @@ type Props = {
 const WARMUP = 8;
 /** Réponse bloquée, la chanson reprend un peu avant la coupure. */
 const REWIND = 4;
+/** Secondes réécoutées avant la coupure, pendant qu'on cherche. */
+const REPLAY = 10;
 
 /**
  * Une coupure : la chanson joue, s'arrête, et on donne les mots manquants. Une fois la réponse bloquée,
@@ -112,6 +114,7 @@ export function Cut(props: Props) {
     setHearing(false);
   };
   const singAgain = async () => {
+    yt.player.current?.pauseVideo();
     if (!(await open()) || !mic.current || !ear) return;
     setAnswer("");
     setOut({});
@@ -119,7 +122,6 @@ export function Cut(props: Props) {
     listenFrom(0);
   };
   useEffect(() => {
-    if (phase === "guess" && yt.playing) yt.player.current?.pauseVideo();
     if (phase !== "sing" || !yt.playing) return;
     if (time < cut) {
       armed.current = true;
@@ -202,7 +204,15 @@ export function Cut(props: Props) {
   const { won } = result;
   // Perdu : plus rien à cacher. Avant le verdict, rien ne doit le laisser deviner.
   const secret = next && (phase === "reveal" || (phase === "result" && won)) ? next : undefined;
-  const seeking = useStopAt(yt, secret ? stop + offset : null, () => playFrom(gap.t - REWIND));
+  // Tant qu'on cherche, la chanson ne dépasse jamais la coupure : relancée depuis le lecteur, elle rejoue ce qui précède.
+  const searching = phase === "sing" || phase === "guess";
+  const limit = searching ? cut : secret ? stop : null;
+  const seeking = useStopAt(yt, limit === null ? null : limit + offset, () => replay());
+  const replay = () => {
+    stopHearing();
+    seeking();
+    playFrom(searching ? cut - REPLAY : gap.t - REWIND);
+  };
   const judge = (right: boolean) => {
     setVerdict(right);
     setPhase("result");
@@ -272,12 +282,7 @@ export function Cut(props: Props) {
             {onRecord && <p>Sur le disque : {onRecord}</p>}
             {!won && written > 0 && <p>Votre réponse : {answer}</p>}
             <div className="row">
-              <button
-                onClick={() => {
-                  seeking();
-                  playFrom(gap.t - REWIND);
-                }}
-              >
+              <button onClick={replay}>
                 <PlayIcon /> Réécouter le passage
               </button>
               {children}
@@ -341,6 +346,9 @@ export function Cut(props: Props) {
               </p>
             )}
             <div className="row">
+              <button type="button" onClick={replay}>
+                <PlayIcon /> Réécouter {REPLAY} s
+              </button>
               {props.hint && (
                 <button
                   type="button"
